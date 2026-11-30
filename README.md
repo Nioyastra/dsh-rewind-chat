@@ -16,7 +16,7 @@
 https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/download/v0.3.0/dsh-plugin-chat-rewind-0.3.0.tgz
 ```
 
-**从插件市场安装。** 收录条目同步后，在 DSH 的「插件市场」搜索 **对话回溯** 或 `chat rewind`，找到 `Yestardays/dsh-plugin-chat-rewind` 并点击安装。[查看市场收录进度](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20082)
+**从插件市场安装。** 收录条目同步后，在 DSH 的「插件市场」搜索 **对话回溯** 或 `chat rewind`，找到 `Yestardays/dsh-plugin-chat-rewind` 并点击安装。[插件市场项目](https://github.com/dsh-market/dsh-market) · [收录进度](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20082)
 
 ## 怎么用
 
@@ -36,7 +36,24 @@ https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/download/v0.3.0/ds
 
 ## 兼容与边界
 
-- **客户端**　已验证 macOS 版 DSH Desktop `0.2.2-rc.5`。请从主聊天编辑最近一条纯文本消息，带图片或附件的消息暂不支持。
+**正式版 `v0.3.0` 支持 macOS 上的 DSH Desktop `0.2.2-rc.5`。** 市场按发布包的版本声明判断兼容性。
+
+<details>
+<summary>其他版本的实测结果（Apple Silicon）</summary>
+
+原发布包只允许在 `0.2.2-rc.5` 上安装。为验证其他版本，我们只调整了临时测试包的版本声明，插件运行代码与正式版相同。
+
+| DSH 版本 | 实测结果 |
+| --- | --- |
+| `0.2.2-rc.2`、`0.2.2-rc.3` | 在官方桌面客户端编辑并重新发送成功。原聊天和复用的子助手都保留上一轮，撤回本轮。 |
+| `0.2.2-rc.4` | 官方运行时和浏览器界面通过相同的主、子聊天回溯测试。未验证该版本的独立 macOS 桌面安装包。 |
+| `0.2.1-rc.5`、`0.2.2-rc.1` | 即使在没有创建子助手的标准聊天里，重新发送也会被宿主拒绝，原记录保留。 |
+| `0.2.3-alpha.2`、`0.2.3-alpha.3` | 官方桌面客户端能正常聊天，但没有显示回溯按钮，宿主也拒绝提交修改。 |
+| `0.2.3-alpha.1` | 未取得桌面端结论。独立测试的官方运行时在加载插件前就已启动失败。 |
+
+</details>
+
+- **消息**　请从主聊天编辑最近一条纯文本消息，带图片或附件的消息暂不支持。
 - **时机**　等主聊天和子助手完成当前任务、队列清空、上下文压缩结束，再点回溯。
 - **旧聊天**　只要现有记录能分清两轮任务，旧聊天也可以回溯。记录不足、涉及团队或外部助手，或回溯会覆盖单独的设置更改时，插件会保留原记录。
 - **影响范围**　回溯只改这组聊天记录。已经修改的文件、发出的消息，以及其他聊天先前保存的副本都会保留。

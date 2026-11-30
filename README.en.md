@@ -16,7 +16,7 @@ A follow-up like “I meant Suzhou” leaves the wrong city and its answer in th
 https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/download/v0.3.0/dsh-plugin-chat-rewind-0.3.0.tgz
 ```
 
-**Install from the plugin market.** Once the listing appears in DSH’s plugin market, search for **chat rewind** or **edit message**, find `Yestardays/dsh-plugin-chat-rewind`, and click **Install**. [Track the listing](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20082)
+**Install from the plugin market.** Once the listing appears in DSH’s plugin market, search for **chat rewind** or **edit message**, find `Yestardays/dsh-plugin-chat-rewind`, and click **Install**. [Plugin market project](https://github.com/dsh-market/dsh-market) · [Track the listing](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20082)
 
 ## Usage
 
@@ -36,7 +36,24 @@ Each subagent has its own chat history. Rewind checks how far each had gotten be
 
 ## Compatibility and limits
 
-- **Client.** Verified on macOS with DSH Desktop `0.2.2-rc.5`. Edit the latest plain-text message from the main chat. Messages with images or attachments are unsupported.
+**Release `v0.3.0` supports DSH Desktop `0.2.2-rc.5` on macOS.** The market checks compatibility against the published package’s version declaration.
+
+<details>
+<summary>Tests on other versions (Apple Silicon)</summary>
+
+The published package accepts only `0.2.2-rc.5`. To test other versions, we changed only the version declarations in temporary test packages. The plugin code was identical to the release.
+
+| DSH version | Observed behavior |
+| --- | --- |
+| `0.2.2-rc.2`, `0.2.2-rc.3` | Edit and resend worked in the official desktop apps. The main chat and a reused subagent both kept the earlier turn and dropped the withdrawn one. |
+| `0.2.2-rc.4` | The official runtime and web UI passed the same main-chat and subagent rewind checks. We did not verify a standalone macOS desktop build. |
+| `0.2.1-rc.5`, `0.2.2-rc.1` | The host declined the edit even in a standard chat with no subagent. The original history stayed intact. |
+| `0.2.3-alpha.2`, `0.2.3-alpha.3` | Ordinary chats worked in both official desktop apps. The Rewind button was absent and the host declined the edit. |
+| `0.2.3-alpha.1` | Desktop compatibility is unverified. The standalone host failed to start before it loaded the plugin. |
+
+</details>
+
+- **Messages.** Edit the latest plain-text message from the main chat. Messages with images or attachments are unsupported.
 - **Timing.** Wait for the main chat and its subagents to finish, the message queue to clear, and any context compaction to complete.
 - **Existing chats.** Older chats can be rewound when their saved history shows where the tasks separate. Rewind preserves the original chats if that history is insufficient, teams or external agents are involved, or editing would undo a separate settings change.
 - **Scope.** Rewind only changes this group of chats. File edits, messages already sent, and copies saved in other chats remain in place.
