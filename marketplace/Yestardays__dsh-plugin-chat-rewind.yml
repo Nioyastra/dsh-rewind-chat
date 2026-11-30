@@ -1,0 +1,6 @@
+url: https://github.com/Yestardays/dsh-plugin-chat-rewind
+name: Yestardays/dsh-plugin-chat-rewind
+category: session
+description:
+  en: Open a new conversation before a selected turn, with an empty composer or the original text ready to edit before sending.
+  zh: 选择历史提问，从该轮之前开启新对话，可使用空白输入框或载入原文修改后发送。
