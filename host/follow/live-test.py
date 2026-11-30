@@ -8,6 +8,7 @@ import shlex
 import subprocess
 import tempfile
 import time
+from urllib.parse import urlsplit
 
 repo = Path(__file__).resolve().parents[2]
 base = runpy.run_path(str(repo / "host/views/live-test.py"))
@@ -40,6 +41,15 @@ def configure_lab(host):
     wrapper.write_text(script.replace(target, target + " --import " + shlex.quote(str(repo / "host/follow/register-rc5.mjs"))))
 
 
+def drive(host, fixture):
+    entry = re.search(r"http://127\.0\.0\.1:\d+/\?token=[\w-]+", (host.root / "host.log").read_text())[0]
+    result = subprocess.run(["node", str(repo / "host/follow/browser.mjs")],
+        input=json.dumps(dict(entry=entry, **fixture)), text=True, capture_output=True, env=os.environ)
+    if result.returncode:
+        raise RuntimeError(result.stderr.replace(entry, host.base))
+    return result.stdout
+
+
 def main():
     model = SlowReplacement()
     with tempfile.TemporaryDirectory(prefix="dsh-follow-probe-") as directory, model.serve() as url:
@@ -54,13 +64,14 @@ def main():
             for message in [keep, old]:
                 host.send(public, message)
                 host.finished(public, message)
-            entry = re.search(r"http://127\.0\.0\.1:\d+/\?token=[\w-]+", (host.root / "host.log").read_text())[0]
-            result = subprocess.run(["node", str(repo / "host/follow/browser.mjs")],
-                input=json.dumps(dict(entry=entry, public=public, keep=keep, old=old, oldAnswer=old_answer, new=new, answer=answer)),
-                text=True, capture_output=True, env=os.environ)
-            if result.returncode:
-                raise RuntimeError(result.stderr.replace(entry, host.base))
-            print(result.stdout, end="")
+            final_text, final_answer = model.add("final-correction")
+            fixture = dict(public=public, keep=keep, old=old, oldAnswer=old_answer, new=new, answer=answer,
+                           finalText=final_text, finalAnswer=final_answer, profile=str(host.root / "browser"))
+            print(drive(host, fixture), end="")
+            port = urlsplit(host.base).port
+        # Preserve the real browser origin and its selected chat across both restarts.
+        with host.run(port=port):
+            print(drive(host, {**fixture, "cold": True}), end="")
         assert not model.errors, model.errors
 
 

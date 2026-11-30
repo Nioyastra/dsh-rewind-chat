@@ -34,6 +34,7 @@ function viewOf({ owners, executionSessionIds }) {
   }
   return {
     managed: byPublic.size !== 0,
+    publicId,
     records(records) {
       if (!byPublic.size) return records
       const visible = visibleIds(records.map(({ header }) => [header.id, header.parentSession]))
@@ -65,7 +66,7 @@ function viewOf({ owners, executionSessionIds }) {
 
 const empty = { owners: [], executionSessionIds: [] }
 
-async function withGenerationRead(store, operation) {
+export async function withGenerationRead(store, operation) {
   if (!store) return operation(viewOf(empty))
   for (let attempt = 0; attempt < 2; attempt++) {
     const snapshot = store.readView()

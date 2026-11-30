@@ -194,11 +194,11 @@ class Harness:
         assert self.plugin.is_file(), "The installed tarball must contain its bundle overlay"
 
     @contextlib.contextmanager
-    def run(self):
+    def run(self, *, port=0):
         self.http = urllib.request.build_opener(
             urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         args = [self.dsh, "web", "--patch", str(self.overlay),
-                "--no-open", "--host", "127.0.0.1", "--port", "0"]
+                "--no-open", "--host", "127.0.0.1", "--port", str(port)]
         if shutil.which("sandbox-exec"):
             policy = '(version 1)(allow default)(deny network-outbound)(allow network-outbound (remote ip "localhost:*"))'
             args = ["sandbox-exec", "-p", policy, *args]
