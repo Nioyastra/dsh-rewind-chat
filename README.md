@@ -37,6 +37,10 @@ dsh plugin --profile desktop add ./dsh-plugin-chat-rewind-0.1.0.tgz
 | A 还在回答时 B 已入队 | 保住 A 的完整回答。相同输入下，原生分支截到 A 结束会重新执行 B；插件分支只执行手动发送的 B′。 |
 | A 入队后改过草稿，实际送达的是新版本 | 保留实际送达的 A 和回答。早期草稿在原日志里可查，在分支的持久化事件和模型请求中均未出现。 |
 | B 后做过上下文压缩 | 回退 B 后，新请求中保留 A，排除旧 B、旧回答以及包含它的后续压缩摘要。 |
+| B 之前已有两次有效压缩 | 两个已完成的检查点随历史保留，模型实际使用最新有效摘要。对新聊天再次回退并两次重启后，新子助手也只收到该保留的摘要和新指令。 |
+| 达到 DSH 自动压缩阈值，B 正在排队 | 若自动压缩属于 A，分支保留 A 已经完成的摘要；若压缩在 B 的轮次才开始，旧摘要随 B 移出，新聊天可按自己的上下文重新压缩。 |
+| 手动执行 `/compact` 的中途排入 B | 分支回到这次未完成的压缩之前，保留 A 的原始问答和更早已完成的历史。重启后分支能继续聊天，也能重新完成 `/compact`。 |
+| A 和 B 各带一张图片 | 整轮回退 B 后，A 的图片仍可按原引用读取。发给模型的请求保留 A 的图片引用，排除 B 的图片 ID、文件名和旧问答。 |
 | B 启动子助手，它在回退后才完工 | 迟到结果回到原会话。新分支可以创建自己的子助手，新助手的请求中保留 A 和新指令。 |
 | A 的子助手已交回报告，B 又给它派了任务 | 新分支保留 A 的历史报告。按原名再次联系旧助手时，DSH 报该助手不可用。B 的迟到结果只送回原会话。 |
 | 空闲时归档原聊天 | 默认侧栏只显示新聊天；切换筛选后仍能找到原聊天。归档遇到运行中的子助手时，DSH 拒绝归档，两边仍可继续。 |
@@ -61,9 +65,13 @@ npm ci
 npm test
 python3 scripts/live-test.py
 python3 scripts/retained-worker-test.py
+python3 scripts/compaction-test.py
+python3 scripts/compaction-queue-test.py
 ```
 
 [宿主链路测试](scripts/live-test.py)覆盖上表里的首轮、排队、原生分支对照、压缩、新子助手和重启。[原子助手复用实验](scripts/retained-worker-test.py)让同一子助手先完成 A、再接收 B，控制它在回退后才回报。
+
+[压缩检查点实验](scripts/compaction-test.py)在原生 DSH 中使用两条约 80 KB 的合成输入和缩小的测试模型窗口触发自动压缩，并检查实际请求。[排队时手动压缩实验](scripts/compaction-queue-test.py)暂停摘要响应，在压缩开始与结束之间送入 B。
 
 可选的[浏览器交互测试](scripts/browser-test.py)使用 Playwright 和 Chromium，在真实 DSH Web 界面核对键盘操作、回退、草稿、发送和原草稿保留。
 
@@ -71,6 +79,8 @@ python3 scripts/retained-worker-test.py
 npm install --no-save --package-lock=false playwright
 npx playwright install chromium
 python3 scripts/browser-test.py
+python3 scripts/theme-test.py --desktop --scheme dark
+python3 scripts/theme-test.py --desktop --scheme light
 ```
 
 ## 插件市场

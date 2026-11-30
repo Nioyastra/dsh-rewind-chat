@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Exercise an npm-packed plugin in the installed DSH Web host with a local model."""
 import contextlib
+from datetime import datetime, timezone
+from email import policy
+from email.parser import BytesParser
 import http.cookiejar
 import http.server
 import json
@@ -62,6 +65,7 @@ class Model:
         self.gates = {}
         self.calls = []
         self.errors = []
+        self.uploads = []
         self.checkpoint = None
 
     def add(self, name, reply=None, hold=False):
@@ -97,7 +101,24 @@ class Model:
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_POST(self):
                 try:
-                    data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                    raw = self.rfile.read(int(self.headers["Content-Length"]))
+                    if self.path.endswith("/v1/files"):
+                        mime = "Content-Type: " + self.headers["Content-Type"] + "\r\n\r\n"
+                        form = BytesParser(policy=policy.default).parsebytes(mime.encode() + raw)
+                        file = next(p for p in form.iter_parts() if p.get_param("name", header="content-disposition") == "file")
+                        value = {"type": "file", "id": "file-" + uuid.uuid4().hex,
+                                 "filename": file.get_filename(), "mime_type": file.get_content_type(),
+                                 "size_bytes": len(file.get_payload(decode=True)),
+                                 "created_at": datetime.now(timezone.utc).isoformat()}
+                        model.uploads.append(value["id"])
+                        body = json.dumps(value).encode()
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/json")
+                        self.send_header("Content-Length", str(len(body)))
+                        self.end_headers()
+                        self.wfile.write(body)
+                        return
+                    data = json.loads(raw)
                     model.calls.append((self.headers["x-deepseek-harness-session-id"], data))
                     payload = frames(data["model"], model.answer(data))
                     self.send_response(200)
@@ -362,6 +383,40 @@ def first_turn_case(host, model):
     check_context(model.session_calls(branch)[-1], [edited], [original, reply])
 
 
+def image_case(host, model):
+    source = host.create()
+    assert host.post("rewind/list", {"sessionId": source}) == {"points": []}
+    # Two different locally generated 4×4 PNGs. Check encoded image data and
+    # native attachment identifiers as well as the user-visible filenames.
+    images = [
+        "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGOYyBoKRwzEcQCB4w6xk4GXUAAAAABJRU5ErkJggg==",
+        "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGOQqdoLRwzEcQAdIhUxF2vJxQAAAABJRU5ErkJggg==",
+    ]
+    first, first_answer = model.add("image-a")
+    second, second_answer = model.add("image-b")
+    for i, prompt in enumerate([first, second]):
+        host.rpc("prompt", {"sessionId": source, "mode": "queue", "requestId": str(uuid.uuid4()),
+                 "content": [{"type": "text", "text": prompt}, {"type": "image", "mediaType": "image/png",
+                              "data": images[i], "name": f"example-{i}.png"}]})
+        host.finished(source, prompt)
+    points = host.post("rewind/list", {"sessionId": source})["points"]
+    assert all(p["rewindable"] and not p["editable"] and p["editReasonCode"] == "multipartPrompt" for p in points)
+    refs = [part["attachment"] for event in host.events(source) if event["type"] == "user/message"
+            for part in event["data"]["content"] if part["type"] == "image"]
+    assert len(refs) == len(points) == 2
+    child = host.post("rewind/branch", {"sessionId": source, "turnId": points[1]["turnId"],
+                      "requestId": str(uuid.uuid4())})["sessionId"]
+    assert not model.session_calls(child)
+    assert host.rpc("attachment", {"sessionId": child, "attachment": refs[0]})["data"] == images[0]
+    edited, _ = model.add("after-image-rewind")
+    host.send(child, edited)
+    host.finished(child, edited)
+    assert len(model.uploads) == 2
+    old_image = [second, second_answer, refs[1]["attachmentId"], "example-1.png", images[1], model.uploads[1]]
+    check_context(model.session_calls(child)[-1], [first, first_answer, edited, refs[0]["attachmentId"], model.uploads[0]], old_image)
+    assert not any(contains(host.events(child), v) for v in old_image)
+
+
 def compaction_case(host, model):
     a, answer_a = model.add("keep")
     # A long response makes the real compact command's shrink check deterministic.
@@ -425,6 +480,8 @@ def main():
             with host.run():
                 first_turn_case(host, model)
                 print("PASS first-message rewind and edit", flush=True)
+                image_case(host, model)
+                print("PASS empty chat and retained/withdrawn image prompts", flush=True)
                 ordinary = edit_case(host, model, False)
                 print("PASS ordinary edit and source independence", flush=True)
                 queued = edit_case(host, model, True)

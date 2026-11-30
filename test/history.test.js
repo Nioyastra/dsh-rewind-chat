@@ -96,3 +96,16 @@ test('declines a history with an earlier in-place rewind before exposing withdra
   const events = log(splice([a]), start(1), append(a), end(1), { ...append(marker), surfaceOp: { replace: [2] } })
   assert.throws(() => indexHistory(events), { status: 409 })
 })
+
+test('an input queued mid-compaction rewinds to before the uncommitted command', () => {
+  const command = { type: 'command/run', data: { name: 'compact', commandId: 'cmd-1' } }
+  const begin = { type: 'compaction/start', data: { turn: null, compactionId: 'compact-1' } }
+  const events = log(splice([a]), start(1), splice([], 0, 1), append(a), end(1), command, begin, splice([b]))
+  assert.deepEqual(cleanPrefix(events, events.length), events.slice(0, 5))
+})
+
+test('rejects an unfinished inherited compaction if cutting it would discard a completed turn', () => {
+  const begin = { type: 'compaction/start', data: { turn: null, compactionId: 'compact-1' } }
+  const events = log(begin, start(1), append(a), end(1))
+  assert.throws(() => cleanPrefix(events, events.length), { status: 409 })
+})
