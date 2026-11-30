@@ -2,20 +2,21 @@
 
 [简体中文](README.md) · English
 
-Edit your last prompt and get a fresh answer in the same DeepSeek Harness chat. Earlier turns, the chat ID, and its link stay intact.
+Edit your last message and get a fresh answer in the same DeepSeek Harness chat. Earlier messages and the chat link stay intact.
 
-Once the reply finishes, click the curved arrow next to **Copy** under your last message. Edit the text and choose **Send again**. Press **Esc** to cancel.
+Once the reply finishes, click <img src="docs/rewind.svg" width="16" height="16" align="absmiddle" alt="Rewind"> next to **Copy** under your last message. Edit the text and choose **Send again**.
 
-<img src="docs/rewind-user-message.png" width="600" alt="DSH user message with the timestamp, Copy, and Rewind buttons beneath it">
+## Does my subagent forget the message too?
 
-## What do subagents remember?
+Say you ask a subagent for the weather in Hangzhou. After it answers, you ask about Shanghai. Then you change “Shanghai” to “Suzhou” and send again.
 
-Suppose you want to keep turn A and withdraw turn B.
+- **Same subagent.** It still remembers Hangzhou. The Shanghai request and answer are removed from both your chat and the subagent’s chat.
+- **A new subagent just for Shanghai.** Its whole chat is removed, along with the chats of any helpers it created for that task.
+- **Overlapping tasks.** If the Shanghai request reached the subagent while it was still checking Hangzhou and the two jobs can’t be separated, Rewind keeps the original chats and declines the edit.
 
-| When the subagent participated | After you rewind B |
-| --- | --- |
-| Worked only in A | Its task, answer, and name remain available. |
-| Created in A and contacted again in B | When the boundary is clear, both chats keep A and drop the task and answer from B. Nested agents are checked individually. |
-| Created in B | The agent and its new descendants are removed. Saved references to those agents can no longer read B. |
+<details>
+<summary>Supported chats</summary>
 
-Supports the latest plain-text prompt on macOS with DSH Desktop `0.2.2-rc.5`. Wait for active agents to finish. If A and B share an inseparable execution, the tree uses teams or external agents, or the edit would undo a separate setting change, Rewind preserves the original history. Its scope is this conversation tree. File changes, messages already sent, and snapshots previously saved in other chats remain in place.
+Supports the latest plain-text message in DSH Desktop `0.2.2-rc.5` on macOS. Wait for active subagents to finish. Rewind preserves the original chats if they involve teams or external agents, or if editing would undo a separate settings change. It only changes chat history. File edits, messages already sent, and copies saved in other chats remain in place.
+
+</details>
