@@ -1,15 +1,21 @@
-# DSH Chat Rewind
+# DSH 对话回溯
 
-English · [简体中文](README.zh-CN.md)
+简体中文 · [English](README.en.md)
 
-Edit your last message in the same DeepSeek Harness chat. DSH removes the original message and reply from the conversation context, keeps the earlier turns, and answers the edited message. The chat link stays the same.
+在同一条 DeepSeek Harness 对话里，改正最后一次提问并重新生成回答。此前的问答、聊天 ID 和链接都会保留。
 
-## Usage
+等回答结束，点自己最后一条消息下方「复制」右侧的弯箭头。改好文字，点 **重新发送**。按 **Esc** 可取消。
 
-Once the reply finishes, click the **↶** icon next to **Copy** under your last message. Edit the text and choose **Send again**. Press **Esc** to cancel.
+<img src="docs/rewind-user-message.png" width="600" alt="DSH 实际界面，用户消息下方从左到右为时间、复制和回溯按钮">
 
-Rewind works on plain-text messages in idle chats. It is unavailable in chats with subagent or team history, or when rewinding would discard a separate setting change. Actions already taken outside the chat, such as file edits, stay in effect.
+## 子 agent 会记得什么？
 
-## Installation
+假设 A 是要保留的一轮，B 是要撤回的一轮。
 
-Tested on macOS with **DSH Desktop 0.2.2-rc.5**. Run `npm pack` in this repository, then open **Plugins → Installed → Add plugin** in DSH, choose the generated `.tgz` file, and enable **Chat Rewind**.
+| 子 agent 在什么时候参与 | 撤回 B 的效果 |
+| --- | --- |
+| 只在 A 工作 | 保留它的任务和回答，仍可用原来的名字继续联系。 |
+| 在 A 创建，又在 B 收到新任务 | 如果能确定两轮的分界，保留 A，从主、子会话一起移除 B 的任务和回答。嵌套的子 agent 也按各自的记录处理。 |
+| 在 B 才创建 | 连同这次创建的后代一起移除。原来的子会话引用无法再读到 B。 |
+
+当前支持 macOS 官方 DSH 桌面版 `0.2.2-rc.5`，可编辑最近一次提交的纯文本。子 agent 正在工作时需等它完成。如果 A 和 B 的工作混在同一次执行中、涉及团队或外部 agent，或会覆盖独立的设置更改，插件会保留原记录。回溯只作用于这棵会话树，已经改动的文件、发出的消息或其他聊天先前保存的内容仍然保留。

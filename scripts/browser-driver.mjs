@@ -191,7 +191,7 @@ try {
   assert.ok(await action.isDisabled())
   await page.mouse.move(0, 0)
   await action.hover({ force: true })
-  await page.getByRole('tooltip').filter({ hasText: 'This chat has a child agent or team whose history cannot be rewound.' }).waitFor()
+  await page.getByRole('tooltip').filter({ hasText: 'DSH cannot determine which work to keep for every agent in this chat.' }).waitFor()
   await action.focus()
   await page.keyboard.press('Enter')
   await action.click({ force: true })
