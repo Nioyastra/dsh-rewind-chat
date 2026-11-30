@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Sample actual renderer frames in an isolated DSH Web or macOS Desktop installation."""
 import argparse
-import contextlib
 import json
 import os
 from pathlib import Path
 import re
 import runpy
-import shutil
 import subprocess
 import tempfile
+
+from desktop_host import desktop
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--desktop", action="store_true", help="Use the installed macOS Electron application.")
@@ -17,37 +17,6 @@ parser.add_argument("--scheme", choices=["dark", "light"], default="dark")
 parser.add_argument("--measure", action="store_true", help="Report measurements without enforcing the rewind regression checks.")
 args = parser.parse_args()
 helpers = runpy.run_path(str(Path(__file__).with_name("live-test.py")))
-
-
-@contextlib.contextmanager
-def desktop(host):
-    root = host.root
-    desktop_profile = root / "data/profiles/desktop"
-    shutil.copytree(root / "data/profiles/web", desktop_profile)
-    manifest = desktop_profile / "package.json"
-    package = json.loads(manifest.read_text())
-    package["name"] = "dsh-profile-desktop"
-    manifest.write_text(json.dumps(package))
-    (root / "data/cordis.patch.yml").write_text(host.overlay.read_text())
-    user_data = root / "electron"
-    binary = "/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness"
-    with (root / "desktop.log").open("w") as log:
-        proc = subprocess.Popen([binary, f"--user-data-dir={user_data}", "--remote-debugging-port=0",
-                                 "--remote-debugging-address=127.0.0.1",
-                                 "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost"],
-                                env={**host.env, "HTTPS_PROXY": "http://127.0.0.1:1"},
-                                cwd=host.work, stdout=log, stderr=log)
-        try:
-            port = user_data / "DevToolsActivePort"
-            helpers["wait"](port.exists, "disposable desktop debugging port")
-            yield {"port": port.read_text().splitlines()[0]}
-        finally:
-            proc.terminate()
-            try:
-                proc.wait(timeout=8)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
 
 
 def drive(fixture):

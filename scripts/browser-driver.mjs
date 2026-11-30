@@ -34,11 +34,10 @@ try {
   const submit = form.getByRole('button', { name: 'Send again' })
   const draft = page.locator('[contenteditable="true"][role="textbox"]').last()
   const row = id => page.locator('[data-row-key="session:' + id + '"]')
-  const reads = []
   const commits = []
-  page.on('response', response => {
-    if (new URL(response.url()).pathname === '/api/rewind/latest') reads.push(response)
-  })
+  // Exercise a host without the capability even when the package also
+  // supports this stock release. Real successful stock commits run separately.
+  await page.route('**/api/rewind/latest', route => route.fulfill({ json: { supported: false, point: null } }))
   await page.goto(entry)
   await page.getByRole('button', { name: 'Continue', exact: true }).click({ timeout: 2000 }).catch(() => {})
   for (const group of await page.locator('[data-row-key^="workspace:"][aria-expanded="false"]').all()) {
@@ -47,18 +46,16 @@ try {
   }
   await row(source).click()
   await page.getByText(answer, { exact: true }).first().waitFor()
-  const stock = reads.find(r => r.request().postDataJSON().sessionId === source) ??
-    await page.waitForResponse(r => r.url().endsWith('/api/rewind/latest') && r.request().postDataJSON().sessionId === source)
-  assert.deepEqual(await stock.json(), { supported: false, point: null })
   assert.equal(await action.count(), 0)
-  console.log('PASS stock DSH refuses capability and exposes no rewind controls')
-
-  // The positive path below exercises only the client protocol; stock DSH cannot perform the rewrite.
+  console.log('PASS unsupported-host control exposes no rewind action')
+  await page.unroute('**/api/rewind/latest')
   let mismatch = false
+  let blocked = false
   await page.route('**/api/rewind/latest', async route => {
     const { sessionId } = route.request().postDataJSON()
     const point = await latest(sessionId)
     if (mismatch && sessionId === source) point.turnId = 'different-occurrence-with-identical-text'
+    if (blocked && sessionId === source) Object.assign(point, { editable: false, reasonCode: 'stock-child-history' })
     await route.fulfill({ json: { supported: true, point } })
   })
   const replacement = 'Revised prompt\nwith a second line'
@@ -98,8 +95,8 @@ try {
   assert.equal(await action.count(), 1)
   assert.equal(await page.locator('[data-turn-tail]').first().getByRole('button', { name: 'Rewind' }).count(), 0)
   const position = await action.evaluate(button => {
-    const line = button.closest('[data-clock="end"]')
-    if (!line) return null
+    const line = button.closest('[data-clock="start"]')
+    if (!line?.closest('[data-chat-flow-kind="user"], [data-chat-flow-kind="steering"]')) return null
     const rect = element => element.getBoundingClientRect()
     const others = Array.from(line.querySelectorAll('button')).filter(item => item !== button)
     return { gap: rect(line).right - rect(button).right,
@@ -161,13 +158,22 @@ try {
   assert.ok(await submit.isDisabled())
   await form.getByRole('button', { name: 'Cancel' }).click()
   await form.waitFor({ state: 'hidden' })
-  await action.waitFor()
-  assert.equal(await action.count(), 1)
-  assert.ok(await action.isDisabled(), 'The queued target has earlier running work')
-  assert.equal(await action.locator('xpath=ancestor::*[@data-clock="end"]').count(), 0)
+  assert.equal(await action.count(), 0, 'A queued target without a sent user row must never attach to the previous message or the composer')
   assert.equal(commits.length, 4)
+  blocked = true
+  await row(source).click()
+  await action.waitFor()
+  assert.ok(await action.isDisabled())
+  await page.mouse.move(0, 0)
+  await action.hover({ force: true })
+  await page.getByRole('tooltip').filter({ hasText: 'This chat has a child agent or team whose history cannot be rewound.' }).waitFor()
+  await action.focus()
+  await page.keyboard.press('Enter')
+  await action.click({ force: true })
+  assert.equal(await form.count(), 0)
+  assert.equal(commits.length, 4, 'An ineligible user bubble cannot open or commit a rewind')
   assert.deepEqual(errors, [])
-  console.log('PASS running fallback, queued latest, and stale open editor in the live native projection')
+  console.log('PASS latest user bubble, queued target without a durable user bubble, and stale open editor in the live native projection')
 } finally {
   await browser.close()
 }

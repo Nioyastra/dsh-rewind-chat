@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-chat-rewind",
-  "version": "0.2.0-dev.0",
-  "description": "Edit the latest submission in the same conversation on a DSH host with revision support.",
+  "version": "0.2.0-preview.1",
+  "description": "Edit the latest user message in the same conversation on DeepSeek Harness.",
   "license": "MIT",
   "author": "Yestardays",
   "repository": {
@@ -17,10 +17,12 @@
     "rewind"
   ],
   "peerDependencies": {
+    "@deepseek-ai/cordis": "4.1.0",
     "@deepseek-ai/dsh-agent": "0.2.2-rc.5",
     "@deepseek-ai/dsh-session": "0.2.2-rc.5"
   },
   "devDependencies": {
+    "@deepseek-ai/cordis": "4.1.0",
     "@deepseek-ai/dsh-agent": "0.2.2-rc.5",
     "@deepseek-ai/dsh-session": "0.2.2-rc.5"
   },
@@ -43,6 +45,7 @@
     "lib/history.js",
     "lib/latest.js",
     "lib/same-chat.js",
+    "lib/stock-*.js",
     "locale/",
     "LICENSE",
     "README.md"
