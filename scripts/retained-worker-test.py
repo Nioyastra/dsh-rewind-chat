@@ -3,6 +3,7 @@
 from pathlib import Path
 import runpy
 import tempfile
+import uuid
 
 live = runpy.run_path(str(Path(__file__).with_name("live-test.py")))
 Harness, Model = live["Harness"], live["Model"]
@@ -58,6 +59,12 @@ def retained_worker_case(host, model):
     assert any(f'subagent "{worker}" is unavailable' in block.get("text", "")
                for block in rejected["content"]), rejected
 
+    # The root turn has finished, but its old worker is still active.
+    method = "workspace/archiveSession"
+    response = host.post(method, {"type": "client-request", "rpcId": str(uuid.uuid4()),
+                         "method": method, "payload": {"args": {"request": {"sessionId": source}}}})["result"]
+    assert not response["ok"] and response["error"]["code"] == "workspace/session-active", response
+    assert any(activity["kind"] == "subagent" for activity in response["error"]["details"]["activity"])
     model.gates[second_job].set()
     host.finished(source, late_report)
     follow, _ = model.add("after-worker-completion")
@@ -74,7 +81,11 @@ def retained_worker_case(host, model):
         check_context(req, [a, first_report, edited], [b, second_job, late_report])
         assert "dsh_session_log" in req, "Missing provider session-log metadata"
     check_context(model.session_calls(branch)[-1], [follow], [b, second_job, late_report])
-    return len(model.session_calls(branch))
+    archived = host.remote("workspace/archiveSession", {"request": {"sessionId": source}})["archivedSessionIds"]
+    assert source in archived and branch not in archived
+    assert {source, branch} <= set(host.workspace()["sessionIds"]), "Archive detached a workspace member"
+    assert contains(host.events(source), b), "Archive removed the source history"
+    return source, branch, [a, first_report, edited, follow], [b, second_job, late_report]
 
 
 def main():
@@ -84,10 +95,24 @@ def main():
             host = Harness(Path(directory), url)
             host.prepare()
             with host.run():
-                count = retained_worker_case(host, model)
+                source, branch, retained, withdrawn = retained_worker_case(host, model)
+            with host.run():
+                # Restoring the already-unarchived branch is a no-op returning the native archive set.
+                archive_set = host.remote("workspace/unarchiveSession", {"request": {"sessionId": branch}})
+                assert source in archive_set["archivedSessionIds"] and branch not in archive_set["archivedSessionIds"]
+                cold, _ = model.add("after-archive-restart")
+                host.send(branch, cold)
+                host.finished(branch, cold)
+                check_context(model.session_calls(branch)[-1], [*retained, cold], withdrawn)
+                archive_set = host.remote("workspace/unarchiveSession", {"request": {"sessionId": source}})
+                assert source not in archive_set["archivedSessionIds"]
+                restored, _ = model.add("source-restored")
+                host.send(source, restored)
+                host.finished(source, restored)
+                check_context(model.session_calls(source)[-1], [restored, *withdrawn], [cold])
             assert not model.errors, model.errors
-    print(f"PASS retained worker: source reused its child, branch send failed, late reply "
-          f"reached only the source, {count} complete branch requests retained A's report and excluded B.")
+    print("PASS retained worker ownership and late delivery")
+    print("PASS active worker blocks archive, idle archive survives restart, source can be restored")
 
 
 if __name__ == "__main__":

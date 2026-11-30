@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
-const { entry, source, first, original, replacement } = JSON.parse(readFileSync(0, 'utf8'))
+const { entry, source, active, first, original, replacement } = JSON.parse(readFileSync(0, 'utf8'))
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
 try {
   const page = await browser.newPage({ locale: 'en-US' })
@@ -39,7 +39,7 @@ try {
   await headerAction.click()
   await select.waitFor()
   assert.ok(await dialog.getByRole('button', { name: 'Rewind only' }).isEnabled())
-  assert.ok(await dialog.getByRole('button', { name: 'Edit in new branch' }).isDisabled())
+  assert.ok(await dialog.getByRole('button', { name: 'Edit', exact: true }).isDisabled())
   assert.ok(await dialog.getByText('This message contains attachments or multiple parts.', { exact: false }).isVisible())
   await page.keyboard.press('Escape')
   await page.unroute(listPath)
@@ -67,6 +67,8 @@ try {
   await dialog.getByRole('button', { name: 'Retry' }).click()
   assert.match(await select.locator('option:checked').innerText(), new RegExp(original))
   const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+  const archive = dialog.getByRole('checkbox', { name: 'Archive the original chat (recoverable)' })
+  assert.ok(await archive.isChecked())
   let committed
   let originalRequestId
   await page.route('**/api/rewind/branch', async route => {
@@ -77,10 +79,11 @@ try {
     committed = (await accepted.json()).sessionId
     await route.fulfill({ status: 503, json: { error: 'Fixture lost the success response' } })
   }, { times: 1 })
-  await dialog.getByRole('button', { name: 'Edit in new branch' }).click()
+  await dialog.getByRole('button', { name: 'Edit', exact: true }).click()
   await dialog.getByText('Fixture lost the success response').waitFor()
+  await archive.uncheck()
   const editResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/rewind/branch')
-  await dialog.getByRole('button', { name: 'Edit in new branch' }).click()
+  await dialog.getByRole('button', { name: 'Edit', exact: true }).click()
   const received = await editResponse
   assert.equal(received.request().postDataJSON().requestId, originalRequestId)
   const { sessionId: branch } = await received.json()
@@ -103,9 +106,11 @@ try {
     recoveries++
     return route.fulfill({ json: { sessionId: branch } })
   })
-  await dialog.getByRole('button', { name: 'Edit in new branch' }).click()
+  await dialog.getByRole('button', { name: 'Edit', exact: true }).click()
   await dialog.getByRole('alert').waitFor()
   assert.match(await dialog.getByRole('alert').innerText(), /already has a draft/)
+  assert.ok(await sidebarRow.isVisible())
+  await archive.uncheck()
   await dialog.getByRole('button', { name: 'Open created branch' }).click()
   await dialog.waitFor({ state: 'hidden' })
   await page.waitForFunction(text => document.querySelector('[contenteditable="true"][role="textbox"]')?.innerText === text, existingDraft)
@@ -119,6 +124,7 @@ try {
   await turnButton.nth(1).click()
   await select.waitFor()
   await page.setViewportSize({ width: 360, height: 640 })
+  assert.ok(await archive.isChecked())
   const box = await dialog.boundingBox()
   assert.ok(box.x >= 0 && box.x + box.width <= 360 && box.y >= 0 && box.y + box.height <= 640)
   await page.evaluate(() => Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true }))
@@ -131,6 +137,50 @@ try {
   assert.ok(rewound.sessionId && rewound.sessionId !== branch && rewound.sessionId !== source)
   await dialog.waitFor({ state: 'hidden' })
   assert.equal((await editor.innerText()).trim(), '')
+  await page.getByText('Original chat archived.', { exact: false }).waitFor()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await sidebarRow.waitFor({ state: 'hidden' })
+  await page.getByRole('button', { name: 'View options' }).click()
+  await page.getByRole('menuitem', { name: 'All conversations (show archived)', exact: true }).click()
+  await sidebarRow.waitFor()
+  assert.match(await sidebarRow.getAttribute('aria-description'), /archived/i)
+  await sidebarRow.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Unarchive session' }).click()
+  await page.getByRole('button', { name: 'View options' }).click()
+  await page.getByRole('menuitem', { name: 'Hide archived', exact: true }).click()
+  await sidebarRow.click()
+  await page.waitForFunction(text => document.querySelector('[contenteditable="true"][role="textbox"]')?.innerText === text,
+    'Unsent text in the original composer')
+
+  // The host identifies a managed worktree even if its creation lies beyond the rewind.
+  await turnButton.nth(1).click()
+  await page.route('**/api/rewind/branch', async route => {
+    const response = await route.fetch()
+    const child = await response.json()
+    await route.fulfill({ json: { ...child, archiveSkipped: 'managed-worktree' } })
+  }, { times: 1 })
+  await dialog.getByRole('button', { name: 'Rewind only' }).click()
+  await page.getByText('The original chat uses a DSH-managed worktree', { exact: false }).waitFor()
+  assert.ok(await sidebarRow.isVisible())
+
+  await sidebarRow.click()
+  await turnButton.nth(1).click()
+  await page.route('**/api/rewind/branch', async route => {
+    const response = await route.fetch()
+    const child = await response.json()
+    await route.fulfill({ json: { ...child, warning: 'workspace-attach-failed' } })
+  }, { times: 1 })
+  await dialog.getByRole('button', { name: 'Rewind only' }).click()
+  await page.getByText('This branch opened, but DSH could not add it', { exact: false }).waitFor()
+  assert.ok(await sidebarRow.isVisible())
+
+  // The real DSH host rejects archiving a running original. It finishes after the driver returns.
+  const activeRow = page.locator('[data-row-key="session:' + active + '"]')
+  await activeRow.click()
+  await turnButton.first().click()
+  await dialog.getByRole('button', { name: 'Rewind only' }).click()
+  await page.getByText('The original chat still has work in progress.', { exact: false }).waitFor()
+  assert.ok(await activeRow.isVisible())
   assert.deepEqual(errors, [])
   process.stdout.write(JSON.stringify({ branch }))
 } finally {
