@@ -1,6 +1,7 @@
 // DSH fixture and optional Playwright installation are shared with browser-test.py.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { latestSubmission } from '../lib/latest.js'
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
 const config = JSON.parse(readFileSync(0, 'utf8'))
@@ -32,13 +33,26 @@ try {
       await group.click()
     }
   }
+  // Test-only transport, backed by real synthetic DSH event IDs. This fixture never mutates history.
+  const points = Object.fromEntries(Object.entries(config.events).map(([sid, events]) => [sid, latestSubmission(events)]))
+  await page.evaluate(points => {
+    const transport = window.__DSH_TRANSPORT__?.fetch ? window.__DSH_TRANSPORT__ : window
+    const original = transport.fetch.bind(transport)
+    transport.fetch = async (url, options) => {
+      if (url !== 'api/rewind/latest' && url !== 'api/rewind/commit') return original(url, options)
+      const payload = JSON.parse(options.body)
+      if (url.endsWith('/latest')) return Response.json({ supported: true, point: points[payload.sessionId] ?? null })
+      await new Promise(resolve => setTimeout(resolve, 125))
+      return Response.json({ sessionId: payload.sessionId, requestId: payload.requestId })
+    }
+  }, points)
+  await page.locator('[data-row-key="session:' + config.other + '"]').click()
   await row.click()
   await page.waitForFunction(dark => document.body.hasAttribute('data-ds-dark-theme') === dark,
     config.scheme === 'dark', { timeout: 5000 })
   const cdp = await page.context().newCDPSession(page)
-  const dialog = page.getByRole('dialog', { name: /^(Rewind conversation|回退对话)$/ })
-  const button = page.getByRole('button', { name: /^(Rewind conversation|回退对话)$/ })
-  const editor = page.locator('[contenteditable="true"][role="textbox"]').last()
+  const form = page.getByRole('form', { name: /^(Edit your last message|编辑最后一条消息)$/ })
+  const button = page.getByRole('button', { name: /^(Rewind|回溯)$/ })
   const figures = []
   const errors = []
   let extraPages = 0
@@ -57,19 +71,19 @@ try {
     }
     cdp.on('Page.screencastFrame', frame)
     await page.evaluate(() => {
-      const record = { frames: 0, schemes: [], dialogHeights: [], duration: [], stop: false }
+      const record = { frames: 0, schemes: [], panelHeights: [], duration: [], stop: false }
       window.__rewindMeasurement = record
       const tick = () => {
         if (record.stop) return
         record.frames++
-        const sel = document.querySelector('.chat-rewind-dialog, [role="dialog"]')
+        const sel = document.querySelector('.chat-rewind-editor, [role="dialog"]')
         const theme = document.body.hasAttribute('data-ds-dark-theme') ? 'dark' : 'light'
         const scheme = theme + '/' + getComputedStyle(document.documentElement).colorScheme
         if (!record.schemes.includes(scheme)) record.schemes.push(scheme)
         if (sel) {
           const s = getComputedStyle(sel)
           record.duration.push(Number(s.opacity))
-          record.dialogHeights.push(Math.round(sel.getBoundingClientRect().height))
+          record.panelHeights.push(Math.round(sel.getBoundingClientRect().height))
         }
         requestAnimationFrame(tick)
       }
@@ -83,11 +97,13 @@ try {
     const stats = await page.evaluate(async ({ images, dark }) => {
       const r = window.__rewindMeasurement
       r.stop = true
-      const { frames, schemes, dialogHeights, duration } = r
+      const { frames, schemes, panelHeights, duration } = r
       delete window.__rewindMeasurement
       let worstOpposite = 0
       let outsideMin = 255
       let outsideMax = 0
+      let leftMin = 255
+      let leftMax = 0
       for (const image of images) {
         const buffer = Uint8Array.from(atob(image), c => c.charCodeAt(0))
         const bitmap = await createImageBitmap(new Blob([buffer], { type: 'image/png' }))
@@ -98,27 +114,35 @@ try {
         let opposite = 0
         let samples = 0
         let sum = 0
-        // Restrict this region to the outer bands, safely outside the 460px modal
-        // on the real host's desktop viewport. Ignore border antialiasing.
+        let leftSum = 0
+        let leftSamples = 0
+        // Sample the outside bands of the full window and ignore antialiased borders.
         for (let y = 8; y < canvas.height - 8; y += 3) {
           for (let x = 8; x < canvas.width - 8; x += 3) {
             if (x > canvas.width * .12 && x < canvas.width * .88) continue
             const i = (y * canvas.width + x) * 4
             const luma = .2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2]
             sum += luma
+            if (x <= canvas.width * .12) {
+              leftSum += luma
+              leftSamples++
+            }
             if (dark ? luma > 180 : luma < 70) opposite++
             samples++
           }
         }
+        leftMin = Math.min(leftMin, leftSum / leftSamples)
+        leftMax = Math.max(leftMax, leftSum / leftSamples)
         outsideMin = Math.min(outsideMin, sum / samples)
         outsideMax = Math.max(outsideMax, sum / samples)
         worstOpposite = Math.max(worstOpposite, opposite / samples)
         bitmap.close()
       }
-      return { frames, screenshots: images.length, schemes, meanOuterLumaRange: [outsideMin, outsideMax].map(Math.round),
+      return { frames, screenshots: images.length, schemes, meanSidebarLumaRange: [leftMin, leftMax].map(Math.round),
+        meanOuterLumaRange: [outsideMin, outsideMax].map(Math.round),
         maxOppositePercent: +(100 * worstOpposite).toFixed(1),
-        modalOpacityMin: duration.length ? +Math.min(...duration).toFixed(2) : null,
-        dialogHeights: [...new Set(dialogHeights)] }
+        panelOpacityMin: duration.length ? +Math.min(...duration).toFixed(2) : null,
+        panelHeights: [...new Set(panelHeights)] }
     }, { images, dark: config.scheme === 'dark' })
     console.log(JSON.stringify({ surface: desktop ? 'Desktop' : 'Web', theme: config.scheme, name, ...stats }))
     assert.ok(stats.screenshots, name + ' has no compositor samples')
@@ -134,60 +158,36 @@ try {
     await page.getByRole('dialog').waitFor()
   })
   await page.keyboard.press('Escape')
-  await page.evaluate(() => {
-    const fetch = window.fetch.bind(window)
-    window.__rewindListReads = 0
-    window.fetch = async (input, init) => {
-      if (typeof input === 'string' && new URL(input, location.href).pathname.endsWith('/api/rewind/list')) {
-        window.__rewindListReads++
-        await new Promise(done => setTimeout(done, 250))
-      }
-      return fetch(input, init)
-    }
+  await button.waitFor()
+  await sample('fixture-inline-open', async () => {
+    await button.click()
+    await form.waitFor()
   })
-
-  for (const [action, archive] of [['edit', false], ['rewind', false], ['edit', true], ['rewind', true]]) {
-    if (action === 'rewind' && archive) await page.locator('[data-row-key="session:' + config.other + '"]').click()
-    const label = action + (archive ? '-archive' : '-keep')
-    await sample(label + '-open', async () => {
-      await button.click()
-      await dialog.getByRole('combobox').waitFor()
-    })
-    const select = dialog.getByRole('combobox')
-    await sample(label + '-select', async () => {
-      await select.focus()
-      await page.keyboard.press('Space')
-      await page.waitForTimeout(180)
-      await page.keyboard.press('Home')
-      await page.keyboard.press('Enter')
-    })
-    await select.selectOption({ index: 1 })
-    await dialog.getByRole('checkbox').setChecked(archive)
-    await sample(label + '-confirm', async () => {
-      await dialog.getByRole('button', { name: action === 'edit' ? /^(Edit|编辑)$/ : /^(Rewind only|仅回退)$/ }).click()
-      await dialog.waitFor({ state: 'hidden' })
-      await editor.waitFor()
-    })
-    if (label === 'edit-keep') {
-      await sample('new-composer-running', async () => {
-        await editor.fill('theme-verification-running')
-        await page.getByRole('button', { name: /^(Send message|发送消息|发送)$/ }).click()
-        await page.getByRole('button', { name: /^(Stop|Stop generating|Stop response|停止|停止生成|停止响应)$/ }).first().waitFor({ timeout: 3000 })
-      })
-    }
-    if (!archive) await sample(label + '-native-switch', () => row.click())
-  }
-  assert.equal(await page.evaluate(() => window.__rewindListReads), 4)
+  assert.equal(await page.getByRole('dialog').count(), 0)
+  const field = form.getByRole('textbox')
+  await sample('fixture-inline-cancel', async () => {
+    await field.fill('An unsent revision')
+    await field.press('Escape')
+    await form.waitFor({ state: 'hidden' })
+  })
+  await button.click()
+  await field.fill('Revised synthetic message')
+  await sample('fixture-inline-submit', async () => {
+    await form.getByRole('button', { name: /^(Send again|重新发送)$/ }).click()
+    await form.waitFor({ state: 'hidden' })
+    await page.getByText(/Submitted. Waiting for this chat to update.|已提交，正在等待当前对话更新。/).waitFor()
+  })
   assert.equal(extraPages, 0, 'Rewind opened an extra window')
   assert.equal(mainNavigations, 0, 'Rewind replaced the app document')
   assert.deepEqual(errors, [])
   if (!config.measure) {
-    for (const figure of figures.filter(item => /-(open|confirm)$/.test(item.name) && !item.name.startsWith('native'))) {
-      const [low, high] = figure.meanOuterLumaRange
-      assert.ok(high - low <= 5, figure.name + ' repainted the outer window')
+    for (const figure of figures.filter(item => item.name.startsWith('fixture-'))) {
+      // The inline form reflows the chat on the right. The left sidebar remains stationary.
+      const [low, high] = figure.meanSidebarLumaRange
+      assert.ok(high - low <= 5, figure.name + ' repainted the stationary sidebar')
       if (figure.name.endsWith('-open')) {
-        assert.equal(figure.modalOpacityMin, 1, 'Rewind dialog briefly exposes the content below it')
-        assert.equal(figure.dialogHeights.length, 1, 'Rewind dialog jumps when the message list arrives')
+        assert.equal(figure.panelOpacityMin, 1, 'The inline editor faded during opening')
+        assert.equal(figure.panelHeights.length, 1, 'The inline editor jumped during opening')
       }
     }
   }

@@ -30,7 +30,7 @@ def main():
     model = PausedSummary()
     with tempfile.TemporaryDirectory(prefix="dsh-queue-during-compaction-") as root, model.serve() as url:
         host = helpers["Harness"](Path(root), url)
-        host.prepare()
+        host.prepare(branch_baseline=True)
         with host.run():
             source = host.create()
             a, answer_a = model.add("long-history", reply="Example itinerary for testing. " * 1200)

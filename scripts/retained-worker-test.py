@@ -93,7 +93,7 @@ def main():
         model = Model()
         with model.serve() as url:
             host = Harness(Path(directory), url)
-            host.prepare()
+            host.prepare(branch_baseline=True)
             with host.run():
                 source, branch, retained, withdrawn = retained_worker_case(host, model)
             with host.run():

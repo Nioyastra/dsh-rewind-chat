@@ -1,0 +1,34 @@
+diff --git a/packages/core/agent-loop/src/agent.ts b/packages/core/agent-loop/src/agent.ts
+index 7ec43dd1..12f248f4 100644
+--- a/packages/core/agent-loop/src/agent.ts
++++ b/packages/core/agent-loop/src/agent.ts
+@@ -177,6 +177,12 @@ export class ReactLoopAgent implements Agent {
+     if (wakeup) this.wakeDriver(wakingAfterAbort)
+   }
+
++  wakePending(messageId: UserMessage['id']): boolean {
++    if (this.lifetimeSignal.aborted || !this.inbox.nextTurn.some(message => message.id === messageId)) return false
++    this.wakeDriver(this.phase.kind !== 'idle' && this.phase.abort.signal.aborted)
++    return true
++  }
++
+   followup(input: UserMessage): void {
+     this.send(input, 'next-turn', true)
+   }
+diff --git a/packages/core/agent/src/runtime-types.ts b/packages/core/agent/src/runtime-types.ts
+index 7012dfdf..e12f4099 100644
+--- a/packages/core/agent/src/runtime-types.ts
++++ b/packages/core/agent/src/runtime-types.ts
+@@ -244,6 +244,12 @@ declare module './types.ts' {
+    */
+     send(message: UserMessage, target: InboxTarget, wakeup: boolean): void
+
++    /**
++     * Wake an already admitted next-turn message after a host restart.
++     * Does not write an inbox event. Returns false when the message is absent.
++     */
++    wakePending?(messageId: MessageId): boolean
++
+     /**
+    * Queue an ordinary follow-up turn and wake the driver. The item becomes the
+    * sole ordinary message of its own turn.

@@ -10,7 +10,6 @@ import runpy
 import shutil
 import subprocess
 import tempfile
-import time
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--desktop", action="store_true", help="Use the installed macOS Electron application.")
@@ -51,13 +50,6 @@ def desktop(host):
                 proc.wait()
 
 
-class Model(helpers["Model"]):
-    def answer(self, body):
-        if "theme-verification-running" in json.dumps(body["messages"][-1]):
-            time.sleep(1.2)
-        return super().answer(body)
-
-
 def drive(fixture):
     completed = subprocess.run(["node", str(Path(__file__).with_name("theme-frames.mjs"))],
                                 input=json.dumps(fixture), text=True, capture_output=True)
@@ -66,7 +58,7 @@ def drive(fixture):
         raise RuntimeError(completed.stderr.replace(fixture.get("entry", "unused-secret"), "<test-entry>"))
 
 
-with tempfile.TemporaryDirectory(prefix="dsh-theme-test-") as directory, Model().serve() as url:
+with tempfile.TemporaryDirectory(prefix="dsh-theme-test-") as directory, helpers["Model"]().serve() as url:
     host = helpers["Harness"](Path(directory), url)
     host.overlay.write_text(host.overlay.read_text() + f"- id: ui-theme\n  config:\n    preference: {args.scheme}\n")
     host.prepare()
@@ -78,7 +70,8 @@ with tempfile.TemporaryDirectory(prefix="dsh-theme-test-") as directory, Model()
                 host.send(source, msg)
                 host.finished(source, msg)
             sources.append(source)
-        cfg = dict(source=sources[0], other=sources[1], scheme=args.scheme, measure=args.measure)
+        cfg = dict(source=sources[0], other=sources[1], scheme=args.scheme, measure=args.measure,
+                   events={sid: host.events(sid) for sid in sources})
         if not args.desktop:
             entry = re.search(r"http://127\.0\.0\.1:\d+/\?token=[\w-]+", (host.root / "host.log").read_text())[0]
             drive({**cfg, "entry": entry})

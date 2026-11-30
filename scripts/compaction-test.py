@@ -214,7 +214,7 @@ def run_automatic():
     model = PressureModel()
     with tempfile.TemporaryDirectory(prefix="dsh-auto-compaction-") as directory, model.serve() as url:
         host = Harness(Path(directory), url)
-        host.prepare()
+        host.prepare(branch_baseline=True)
         host.overlay.write_text(host.overlay.read_text().replace(
             "baseURL: " + url,
             "baseURL: " + url + "\n    maxTokens: 1024\n    models:\n"
@@ -234,7 +234,7 @@ def main():
     model = Model()
     with tempfile.TemporaryDirectory(prefix="dsh-compaction-") as directory, model.serve() as url:
         host = Harness(Path(directory), url)
-        host.prepare()
+        host.prepare(branch_baseline=True)
         with host.run():
             branch, first, second, forbidden, edited, answer, inherited = manual_cases(host, model)
         with host.run():

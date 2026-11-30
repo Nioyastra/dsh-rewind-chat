@@ -168,10 +168,20 @@ class Harness:
             "- id: session-title-llm\n  disabled: true\n"
         )
 
-    def prepare(self):
+    def prepare(self, *, branch_baseline=False):
+        package_dir = REPO
+        if branch_baseline:
+            # Historical controls exercise the published branch protocol, which
+            # is deliberately absent from the same-chat plugin.
+            package_dir = self.root / "branch-preview"
+            package_dir.mkdir()
+            archive = self.root / "branch-preview.tar"
+            subprocess.run(["git", "archive", "--output", str(archive),
+                            "2002729eae8811a86da5b7c665047bd1bbfded2d"], cwd=REPO, check=True)
+            subprocess.run(["tar", "-xf", str(archive), "-C", str(package_dir)], check=True)
         packed = subprocess.check_output(
             ["npm", "pack", "--json", "--silent", "--ignore-scripts", "--pack-destination", str(self.root)],
-            cwd=REPO, env=self.env, text=True)
+            cwd=package_dir, env=self.env, text=True)
         tarball = self.root / json.loads(packed)[0]["filename"]
         subprocess.run([self.dsh, "web", "--dump-config"], cwd=self.work, env=self.env,
                        stdout=subprocess.DEVNULL, check=True)
@@ -476,7 +486,7 @@ def main():
         model = Model()
         with model.serve() as url:
             host = Harness(Path(directory), url)
-            host.prepare()
+            host.prepare(branch_baseline=True)
             with host.run():
                 first_turn_case(host, model)
                 print("PASS first-message rewind and edit", flush=True)

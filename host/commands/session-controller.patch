@@ -1,0 +1,64 @@
+--- a/packages/api/session-controller/src/index.ts
++++ b/packages/api/session-controller/src/index.ts
+@@ -21,6 +21,7 @@
+   type ApiSessionAgentResult,
+ } from './agent.ts'
+ import { SessionCommandController, hasPromptContent } from './commands.ts'
++import { generationCommand } from './generation-command.mjs'
+ import { SessionControlController } from './control.ts'
+ import { HistoryController } from './history/controller.ts'
+ import { StateController } from './state/controller.ts'
+@@ -315,7 +316,7 @@
+    */
+   @Remote('selectModel')
+   selectModel(request: SessionSelectModelRequest): Promise<SessionSelectModelValue> {
+-    return this.commands.selectModel(request)
++    return generationCommand(this.ctx, request, physical => this.commands.selectModel(physical))
+   }
+
+   /**
+@@ -435,7 +436,7 @@
+    */
+   @Remote('rename')
+   rename(request: SessionRenameRequest): Promise<SessionRenameValue> {
+-    return this.commands.rename(request)
++    return generationCommand(this.ctx, request, physical => this.commands.rename(physical))
+   }
+
+   /**
+@@ -455,7 +456,7 @@
+         })
+       }
+     }
+-    return this.commands.fork(request)
++    return generationCommand(this.ctx, request, physical => this.commands.fork(physical))
+   }
+
+   /**
+@@ -488,7 +489,7 @@
+       ...(clientTimeZone === undefined ? {} : { clientTimeZone }),
+       ...(principal === undefined ? {} : { principal }),
+     }
+-    return this.commands.prompt(request, source)
++    return generationCommand(this.ctx, request, physical => this.commands.prompt(physical, source))
+   }
+
+   /**
+@@ -508,7 +509,7 @@
+    */
+   @Remote('updateQueue')
+   updateQueue(request: SessionUpdateQueueRequest): Promise<SessionUpdateQueueValue> {
+-    return this.commands.updateQueue(request)
++    return generationCommand(this.ctx, request, physical => this.commands.updateQueue(physical))
+   }
+
+   /**
+@@ -518,7 +519,7 @@
+    */
+   @Remote('cancel')
+   cancel(request: SessionCancelRequest): SessionCancelValue {
+-    return this.commands.cancel(request)
++    return generationCommand(this.ctx, request, physical => this.commands.cancel(physical))
+   }
+
+   /**

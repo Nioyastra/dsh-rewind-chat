@@ -1,0 +1,76 @@
+--- a/packages/api/session-controller/src/index.ts
++++ b/packages/api/session-controller/src/index.ts
+@@ -27,6 +27,7 @@
+ import { WebController } from './web/controller.ts'
+ import { SessionFileReferences } from './file-references.ts'
+ import { ApiSessionList } from './list.ts'
++import { nativeEvents, nativeList, nativeSearch } from './generation-reads.mjs'
+ import { buildModelCatalog, hasProviderApiKey } from './catalog.ts'
+ import { SessionSkillCatalog } from './skill-catalog.ts'
+ import { SessionMediaReferences } from './media-references.ts'
+@@ -280,8 +281,7 @@
+    */
+   @Remote('list')
+   async list(_request: SessionListRequest, signal: AbortSignal): Promise<SessionListValue> {
+-    const items = await this.listState.list(signal)
+-    return { items: items.filter(item => this.ctx.remoteAccess.allows({ kind: 'session', id: item.sessionId })) }
++    return nativeList(this.ctx, () => this.listState.list(signal))
+   }
+
+   /**
+@@ -294,8 +294,7 @@
+    */
+   @Remote('search')
+   async search(request: SessionSearchRequest, signal: AbortSignal): Promise<SessionSearchValue> {
+-    const result = await this.listState.search(request.query, signal)
+-    return { ...result, items: result.items.filter(item => this.ctx.remoteAccess.allows({ kind: 'session', id: item.sessionId })) }
++    return nativeSearch(this.ctx, visible => this.listState.search(request.query, signal, visible))
+   }
+
+   /**
+@@ -530,7 +529,7 @@
+    */
+   @Remote('page')
+   page(request: SessionPageRequest, signal: AbortSignal): Promise<SessionEventsPage> {
+-    return this.historyController.events(request, signal)
++    return nativeEvents(this.ctx, request, physical => this.historyController.events(physical, signal), signal)
+   }
+
+   /**
+@@ -541,7 +540,7 @@
+    */
+   @Remote
+   events(request: SessionPageRequest, signal: AbortSignal): Promise<SessionEventsPage> {
+-    return this.historyController.events(request, signal)
++    return nativeEvents(this.ctx, request, physical => this.historyController.events(physical, signal), signal)
+   }
+
+   /**
+--- a/packages/api/session-controller/src/list.ts
++++ b/packages/api/session-controller/src/list.ts
+@@ -11,6 +11,7 @@
+ import { SessionQueryError, type SessionRecord, type SessionSearchCursor } from '@deepseek-ai/dsh-session-query'
+ import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
+ import { z } from 'zod'
++import type { VisiblePhysicalSessions } from './generation-reads.mjs'
+ import {
+   SESSION_SEARCH_RESULT_LIMIT,
+   SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS,
+@@ -199,7 +200,7 @@
+    * @param signal - cancellation for list and search reads.
+    * @returns authorized bounded Session search results.
+    */
+-  async search(query: string, signal: AbortSignal): Promise<SessionSearchValue> {
++  async search(query: string, signal: AbortSignal, filterRecords: VisiblePhysicalSessions = records => records): Promise<SessionSearchValue> {
+     const normalizedQuery = normalizeSearchQuery(query)
+     signal.throwIfAborted()
+     const provider = this.ctx.get('sessionQuery')
+@@ -211,7 +212,7 @@
+       )
+     }
+     try {
+-      const visible = await provider.listSessions(signal)
++      const visible = filterRecords(await provider.listSessions(signal))
+       signal.throwIfAborted()
+       const visibleIds = new Set(visible
+         .filter(record => record.header.cwd !== undefined)
