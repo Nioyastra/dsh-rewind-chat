@@ -50,7 +50,8 @@
     "LICENSE",
     "README.md",
     "README.en.md",
-    "docs/rewind.svg"
+    "docs/rewind.svg",
+    "docs/subagent-rewind.*.svg"
   ],
   "dsh": {
     "manifestVersion": 1,
