@@ -51,8 +51,11 @@ try {
   await page.unroute('**/api/rewind/latest')
   let mismatch = false
   let blocked = false
+  let failRefresh = false
   await page.route('**/api/rewind/latest', async route => {
     const { sessionId } = route.request().postDataJSON()
+    if (failRefresh && sessionId === source)
+      return route.fulfill({ status: 503, json: { error: 'Fixture refresh is offline' } })
     const point = await latest(sessionId)
     if (mismatch && sessionId === source) point.turnId = 'different-occurrence-with-identical-text'
     if (blocked && sessionId === source) Object.assign(point, { editable: false, reasonCode: 'stock-child-history' })
@@ -128,7 +131,8 @@ try {
   assert.equal(commits.length, 0)
   await page.evaluate(() => Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true }))
   await submit.click()
-  await form.getByText('Fixture connection lost').waitFor()
+  await form.getByRole('alert').filter({ hasText: 'Fixture connection lost' }).waitFor()
+  assert.equal(await field.inputValue(), replacement)
   await submit.click()
   await form.getByText('The host could not confirm this edit.').waitFor()
   const third = page.waitForResponse(r => r.url().endsWith('/api/rewind/commit'))
@@ -136,7 +140,9 @@ try {
   await third
   await submit.click()
   await form.waitFor({ state: 'hidden' })
-  await page.getByText('Submitted. Waiting for this chat to update.').waitFor()
+  // Acknowledgment without a projection update keeps the waiting state observable.
+  assert.equal(await page.locator('[data-composer-seat] [role="status"]').count(), 0)
+  assert.equal(await page.getByText('Submitted. Waiting for this chat to update.').count(), 0)
   assert.equal(await action.count(), 0)
   assert.equal(await draft.innerText(), 'Unsent draft stays in the native composer.')
   assert.ok(await page.getByText(answer, { exact: true }).first().isVisible())
@@ -147,6 +153,25 @@ try {
   assert.deepEqual(commits[0], { sessionId: source, turnId, revision, requestId: commits[0].requestId, text: replacement })
   assert.match(commits[0].requestId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
   console.log('PASS fixture latest-only native right alignment (%d px), Escape, draft, retry, same-ID and receipt checks', position.gap)
+
+  failRefresh = true
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  const refreshError = page.getByRole('alert').filter({ hasText: 'Your edit was saved, but this chat could not refresh.' })
+  await refreshError.waitFor()
+  const aligned = await refreshError.evaluate(alert => {
+    const notice = alert.closest('.chat-rewind-refresh').getBoundingClientRect()
+    const composer = alert.closest('[data-composer-seat]').querySelector('[data-composer-card]').getBoundingClientRect()
+    return Math.abs(notice.left - composer.left) <= 1 && Math.abs(notice.right - composer.right) <= 1 && notice.bottom <= composer.top
+  })
+  assert.ok(aligned, 'Refresh errors belong immediately above the native composer')
+  failRefresh = false
+  const refreshed = page.waitForResponse(r => r.url().endsWith('/api/rewind/latest') && r.ok())
+  await page.getByRole('button', { name: 'Retry refresh' }).click()
+  await refreshed
+  await refreshError.waitFor({ state: 'hidden' })
+  assert.equal(commits.length, 4, 'Retry refresh must not resubmit the saved message')
+  assert.equal(await draft.innerText(), 'Unsent draft stays in the native composer.')
+  console.log('PASS quiet acceptance and aligned refresh failure with read-only retry')
 
   await row(active).click()
   await action.click()

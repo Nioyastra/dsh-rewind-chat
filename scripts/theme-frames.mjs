@@ -151,13 +151,6 @@ try {
     figures.push({ name, ...stats })
   }
 
-  await row.click({ button: 'right' })
-  const rename = page.getByRole('menuitem', { name: /^(Rename session|Rename|重命名会话|重命名)$/ })
-  await sample('native-rename-open', async () => {
-    await rename.click()
-    await page.getByRole('dialog').waitFor()
-  })
-  await page.keyboard.press('Escape')
   await button.waitFor()
   await sample('fixture-inline-open', async () => {
     await button.click()
@@ -175,8 +168,17 @@ try {
   await sample('fixture-inline-submit', async () => {
     await form.getByRole('button', { name: /^(Send again|重新发送)$/ }).click()
     await form.waitFor({ state: 'hidden' })
-    await page.getByText(/Submitted. Waiting for this chat to update.|已提交，正在等待当前对话更新。/).waitFor()
+    assert.equal(await page.getByText(/Submitted. Waiting for this chat to update.|已提交，正在等待当前对话更新。/).count(), 0)
   })
+  // Measure the dimmed native dialog last so its closing frames cannot be
+  // attributed to a subsequent rewind interaction.
+  await row.click({ button: 'right' })
+  const rename = page.getByRole('menuitem', { name: /^(Rename session|Rename|重命名会话|重命名)$/ })
+  await sample('native-rename-open', async () => {
+    await rename.click()
+    await page.getByRole('dialog').waitFor()
+  })
+  await page.keyboard.press('Escape')
   assert.equal(extraPages, 0, 'Rewind opened an extra window')
   assert.equal(mainNavigations, 0, 'Rewind replaced the app document')
   assert.deepEqual(errors, [])

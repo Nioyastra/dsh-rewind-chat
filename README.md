@@ -1,62 +1,15 @@
-# DSH 对话回溯
+# DSH Chat Rewind
 
-在你最后一条已发送的消息下方点 **↶ 回溯**，改好文字，再点 **重新发送**。Esc 取消编辑，输入框里原有的草稿会保留。聊天 ID 和原来一样，侧栏里只有原来的聊天。
+English · [简体中文](README.zh-CN.md)
 
-例如，先发 A「帮我规划两天行程」，再发 B「去杭州」，然后把 B 改成「去苏州」。下一次模型请求会保留 A 和对 A 的回答，使用「去苏州」。旧 B、对 B 的回答以及 B 之后的压缩摘要从这条聊天的原生日志中移除。关掉应用、卸载插件后重新打开原聊天，读到的仍是修改后的版本。
+Edit your last message in the same DeepSeek Harness chat. DSH removes the original message and reply from the conversation context, keeps the earlier turns, and answers the edited message. The chat link stays the same.
 
-## 本地预览版
+## Usage
 
-`0.2.0-preview.1` 面向 **macOS 官方 DSH 0.2.2-rc.5**，适用该版本自带的 JSONL 会话存储。在桌面端的插件管理器安装本地 `.tgz` 包即可。也可在退出桌面端后运行：
+Once the reply finishes, click the **↶** icon next to **Copy** under your last message. Edit the text and choose **Send again**. Press **Esc** to cancel.
 
-```sh
-dsh plugin --profile desktop add ./dsh-plugin-chat-rewind-0.2.0-preview.1.tgz
-```
+Rewind works on plain-text messages in idle chats. It is unavailable in chats with subagent or team history, or when rewinding would discard a separate setting change. Actions already taken outside the chat, such as file edits, stay in effect.
 
-热安装前已在运行的聊天，重新打开 DSH 后即可按相同条件使用。卸载可用桌面插件管理器，也可退出后执行 `dsh plugin --profile desktop remove dsh-plugin-chat-rewind`。此预览包使用 rc.5 的运行时接口，升级 DSH 后需要重新验证兼容性。
+## Installation
 
-## 哪些消息可以改
-
-| 情况 | 行为 |
-| --- | --- |
-| 最近一次提交是一段纯文本，回答已结束，聊天空闲 | 可以改，包括聊天的第一条消息 |
-| B 在 A 回答期间排队，后来两轮都已完成 | 改 B 会保留 A 的完整回答；排队时写入的 B 也会移除 |
-| B 后面做过上下文压缩 | 改 B 会一并移除包含 B 的摘要 |
-| 正在生成、尚有待处理输入、压缩或后台工作 | 等工作结束后再编辑 |
-| 目标含图片、文件或多段内容 | 当前编辑器支持单段纯文本 |
-| 独立改过模型、权限、手动标题等设置，或该轮记录了工作树等插件状态 | 若回溯会一并抹去这些操作，插件会保留该轮 |
-| 有子助手或团队消息历史 | 当前预览版拒绝修改。已有子助手有自己的会话日志，可能已经收到 B。回溯成功后新建的子助手从修订后的主聊天继承上下文 |
-
-被撤回的轮次已经写入工作区的文件、发出去的消息，以及其他聊天此前已经引用的快照，各有独立的历史。此操作只修改这一条聊天。
-
-## 实现与验证
-
-插件通过 DSH 自带的会话所有者停止当前空闲的运行实例，在原 ID 上取得 DSH 的独占写锁，按原有存储编码准备完整的保留历史和改稿。写入临时文件并同步后，插件原子替换该会话的日志，在原 ID 上恢复正常对话。相同的提交重试使用同一条改稿记录。无其他聊天需要跟随跳转。核心代码见 [提交与恢复](lib/stock-owner.js)、[原生日志写入](lib/stock-storage.js)、[运行实例管理](lib/stock-lifecycle.js) 和 [消息边界](lib/latest.js)。
-
-集成测试使用实际打包的插件、官方 DSH 和临时配置。本地确定性模型用于检查收到的完整请求（包括 `dsh_session_log`）和控制后台任务的返回时间。
-
-| 复验入口 | 核对内容 |
-| --- | --- |
-| [原版 DSH 完整链路](scripts/stock-host-test.py) | 原 ID 与列表数量、搜索、历史分页、首条消息、排队与压缩、重复提交、已存在子助手时拒绝操作、热卸载时原聊天继续收发、重启后的会话引用和新子助手的请求 |
-| [写入中断](scripts/stock-crash-test.py) | 在原子替换前或落盘后强制结束独立宿主进程，再启动并检查原消息或改稿、重试次数和残留临时文件 |
-| [桌面和双窗口](scripts/stock-browser-test.py) | 从用户消息下方发起编辑、保留输入草稿、两次修订、原生输入框继续发送以及重启后的历史 |
-| [界面边界](scripts/browser-test.py) | 布局、Esc、重复文字、切换聊天、响应丢失和过期的编辑器 |
-| [单元测试](test) | 历史边界、写入失败、并发与插件卸载时的资源回收 |
-
-```sh
-npm ci
-npm test
-python3 scripts/stock-host-test.py
-python3 scripts/stock-crash-test.py
-```
-
-界面测试另外需要 Playwright 和本机 Chromium。可用 `PLAYWRIGHT_MODULE` 指定已安装的 Playwright 模块，`PLAYWRIGHT_CHANNEL=chrome` 选择本机 Chrome。
-
-```sh
-python3 scripts/browser-test.py
-python3 scripts/stock-browser-test.py
-python3 scripts/stock-browser-test.py --desktop
-```
-
-`host/` 保留早期实验：在修改过的宿主内给一条聊天映射不同执行实例。`0.1` 旧版则创建分支并归档原聊天。当前预览版直接更新同一个原生 ID；安装包不含上述实验适配器。
-
-[MIT License](LICENSE)
+Tested on macOS with **DSH Desktop 0.2.2-rc.5**. Run `npm pack` in this repository, then open **Plugins → Installed → Add plugin** in DSH, choose the generated `.tgz` file, and enable **Chat Rewind**.

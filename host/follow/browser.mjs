@@ -2,11 +2,54 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
-const { entry, public: id, keep, old, oldAnswer, new: edited, answer, finalText, finalAnswer, cold, profile, stock = false, desktopPort, nextTurns = [], capture } = JSON.parse(readFileSync(0, 'utf8'))
+const { entry, public: id, keep, old, oldAnswer, new: edited, answer, finalText, finalAnswer, cold, profile, stock = false, desktopPort, nextTurns = [], capture, captureEditor } = JSON.parse(readFileSync(0, 'utf8'))
 const desktop = desktopPort ? await chromium.connectOverCDP('http://127.0.0.1:' + desktopPort) : null
 const context = desktop?.contexts()[0] ?? await chromium.launchPersistentContext(profile, {
   locale: 'en-US', channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
 })
+
+async function verifyMessageIcons(row, rewind) {
+  const copy = row.getByRole('button', { name: /^(Copy|复制)$/ })
+  const appearance = button => {
+    const rect = button.getBoundingClientRect()
+    const icon = button.querySelector('svg').getBoundingClientRect()
+    const style = getComputedStyle(button)
+    return [rect.width, rect.height, icon.width, icon.height, style.color, style.padding, style.borderRadius]
+  }
+  assert.equal((await rewind.innerText()).trim(), '', 'Rewind must show only the icon')
+  assert.deepEqual(await rewind.evaluate(appearance), await copy.evaluate(appearance), 'Match the native Copy button')
+}
+
+async function verifyEditorWidth(page, form) {
+  const initialSize = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }))
+  const results = []
+  for (const width of [1440, 800, 640, initialSize.width]) {
+    await page.setViewportSize({ width, height: initialSize.height })
+    await page.waitForFunction(width => window.innerWidth === width, width)
+    const position = await form.evaluate(editor => {
+      const composer = editor.closest('[data-composer-seat]').querySelector('[data-composer-card]')
+      const a = editor.getBoundingClientRect()
+      const b = composer.getBoundingClientRect()
+      return { width: window.innerWidth, card: b.width, left: a.left - b.left, right: a.right - b.right, gap: b.top - a.bottom }
+    })
+    assert.ok(position.card > 0 && Math.abs(position.left) <= 1 && Math.abs(position.right) <= 1 && position.gap >= 0,
+      'Editor edges must track the composer at each width: ' + JSON.stringify(position))
+    results.push(position)
+  }
+  assert.ok(results[0].card > results[2].card, 'The test must exercise both capped and fluid width')
+  console.log('PASS native Copy/Rewind style and editor/composer geometry: %s', JSON.stringify(results))
+}
+
+async function captureComposer(page, form, path) {
+  const clip = await form.evaluate(editor => {
+    const a = editor.getBoundingClientRect()
+    const b = editor.closest('[data-composer-seat]').querySelector('[data-composer-card]').getBoundingClientRect()
+    const x = Math.max(0, a.left - 12)
+    const y = Math.max(0, a.top - 8)
+    return { x, y, width: Math.min(innerWidth, b.right + 12) - x, height: Math.min(innerHeight, b.bottom + 8) - y }
+  })
+  await page.screenshot({ path, clip })
+}
 async function verify() {
   let pages
   if (desktop) {
@@ -67,11 +110,13 @@ async function verify() {
   const saved = await pages[0].evaluate(() => localStorage.getItem('dsh.sessions.current'))
   assert.equal(JSON.parse(saved).sessionId, id)
   const draft = pages[0].locator('[contenteditable="true"][role="textbox"]').last()
-  await draft.fill('Keep the native unsent draft')
+  const draftText = captureEditor ? '路线尽量经过公园的湖边。' : 'Keep the native unsent draft'
+  await draft.fill(draftText)
   const primary = pages[0]
   const ownRow = primary.locator('[data-chat-flow-kind="user"]').filter({ hasText: old })
   const rewind = ownRow.locator('[data-clock="start"]').getByRole('button', { name: /^(Rewind|回溯)$/ })
   assert.equal(await primary.locator('[data-clock="end"] .chat-rewind-action').count(), 0)
+  if (stock) await verifyMessageIcons(ownRow, rewind)
   if (capture) {
     await rewind.waitFor()
     await ownRow.hover()
@@ -91,7 +136,23 @@ async function verify() {
   const form = primary.getByRole('form', { name: /^(Edit your last message|编辑最后一条消息)$/ })
   const field = form.getByRole('textbox')
   assert.equal(await field.inputValue(), old)
+  if (stock) await verifyEditorWidth(primary, form)
+  if (captureEditor) await captureComposer(primary, form, captureEditor)
   await field.fill(edited)
+  if (stock) await primary.evaluate(() => {
+    // Record DOM insertions, not just the settled state after a fast resync.
+    const notices = []
+    const selector = '.chat-rewind-status, .chat-rewind-error'
+    const observer = new MutationObserver(records => {
+      for (const record of records) for (const node of record.addedNodes) {
+        if (!(node instanceof Element)) continue
+        if (node.matches(selector)) notices.push(node.textContent)
+        for (const nested of node.querySelectorAll(selector)) notices.push(nested.textContent)
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    window.__readRewindNotices = () => { observer.disconnect(); return notices }
+  })
   const committed = desktop ? null : primary.waitForResponse(response => response.url().endsWith('/api/rewind/commit'))
   await form.getByRole('button', { name: /^(Send again|重新发送)$/ }).click()
   if (committed) {
@@ -133,7 +194,9 @@ async function verify() {
     }))
     throw new Error('Native composer did not return after resync: ' + JSON.stringify(info), { cause: error })
   }
-  assert.equal(await draft.innerText(), 'Keep the native unsent draft')
+  assert.equal(await draft.innerText(), draftText)
+  if (stock) assert.deepEqual(await primary.evaluate(() => window.__readRewindNotices()), [],
+    'Successful resends must not briefly display progress or stale errors beside the composer')
   assert.deepEqual(errors, [])
   assert.deepEqual(replacements, [])
   console.log('PASS replacement, native draft and navigation in %s', desktop ? 'stock Electron' : 'both open windows')

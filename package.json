@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-chat-rewind",
-  "version": "0.2.0-preview.1",
+  "version": "0.2.0-preview.2",
   "description": "Edit the latest user message in the same conversation on DeepSeek Harness.",
   "license": "MIT",
   "author": "Yestardays",
@@ -48,7 +48,8 @@
     "lib/stock-*.js",
     "locale/",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "README.zh-CN.md"
   ],
   "dsh": {
     "manifestVersion": 1,

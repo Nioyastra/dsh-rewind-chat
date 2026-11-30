@@ -14,6 +14,7 @@ from desktop_host import desktop
 parser = argparse.ArgumentParser()
 parser.add_argument("--desktop", action="store_true", help="Drive the official macOS Electron application instead of two web windows.")
 parser.add_argument("--capture", help="Save a cropped screenshot of the synthetic latest user message and its native action row.")
+parser.add_argument("--capture-editor", help="Save the adjacent edit form and native composer while editing the synthetic message.")
 args = parser.parse_args()
 repo = Path(__file__).resolve().parents[1]
 tools = runpy.run_path(str(repo / "scripts/live-test.py"))
@@ -65,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix="dsh-stock-rewind-ui-") as directory, mo
         sid = host.create()
         keep, keep_answer = model.add("keep")
         old, old_answer = model.add("withdrawn")
-        if args.capture:
+        if args.capture or args.capture_editor:
             old = "这周末想去公园散步，帮我规划一条 3-5 公里的路线。"
             model.replies[old] = old_answer
         edited, answer = model.add("edited")
@@ -74,7 +75,7 @@ with tempfile.TemporaryDirectory(prefix="dsh-stock-rewind-ui-") as directory, mo
             host.send(sid, message)
             host.finished(sid, message)
         next_turns = [dict(zip(("text", "answer"), model.add("ordinary-followup"))) for _ in range(2)]
-        payload = dict(capture=args.capture, nextTurns=next_turns, public=sid, keep=keep, old=old, oldAnswer=old_answer, new=edited, answer=answer,
+        payload = dict(capture=args.capture, captureEditor=args.capture_editor, nextTurns=next_turns, public=sid, keep=keep, old=old, oldAnswer=old_answer, new=edited, answer=answer,
                        finalText=final_text, finalAnswer=final_answer, profile=str(host.root / "browser"))
         port = urlsplit(host.base).port
         if not args.desktop:
