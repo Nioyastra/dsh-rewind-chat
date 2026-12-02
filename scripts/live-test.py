@@ -169,6 +169,11 @@ class Harness:
             "DEEPSEEK_API_KEY": "synthetic-loopback-only", "DEEPSEEK_BASE_URL": base_url,
             "DSH_TELEMETRY_MODE": "DISABLED", "NO_PROXY": "127.0.0.1,localhost",
         }
+        if os.name == "nt":
+            self.env.update({key: os.environ[key] for key in ("SystemRoot", "ComSpec", "PATHEXT")})
+            self.env.update(USERPROFILE=str(home), TEMP=str(root), TMP=str(root),
+                            LOCALAPPDATA=str(home / "AppData/Local"), APPDATA=str(home / "AppData/Roaming"))
+            self.env.pop("SHELL")
         self.overlay = root / "model.yml"
         self.overlay.write_text(
             f"- id: llm-deepseek\n  config:\n    baseURL: {base_url}\n"
@@ -187,9 +192,12 @@ class Harness:
                             "2002729eae8811a86da5b7c665047bd1bbfded2d"], cwd=REPO, check=True)
             subprocess.run(["tar", "-xf", str(archive), "-C", str(package_dir)], check=True)
         packed = subprocess.check_output(
-            ["npm", "pack", "--json", "--silent", "--ignore-scripts", "--pack-destination", str(self.root)],
+            [shutil.which("npm"), "pack", "--json", "--silent", "--ignore-scripts", "--pack-destination", str(self.root)],
             cwd=package_dir, env=self.env, text=True)
         tarball = self.root / json.loads(packed)[0]["filename"]
+        self.install(tarball)
+
+    def install(self, tarball):
         subprocess.run([self.dsh, "web", "--dump-config"], cwd=self.work, env=self.env,
                        stdout=subprocess.DEVNULL, check=True)
         subprocess.run([self.dsh, "plugin", "--profile", "web", "add", str(tarball),
@@ -214,7 +222,7 @@ class Harness:
             proc = subprocess.Popen(args, cwd=self.work, env=self.env, stdout=log, stderr=log)
             try:
                 def startup():
-                    contents = log_path.read_text()
+                    contents = log_path.read_text(encoding="utf-8", errors="replace")
                     if proc.poll() is not None:
                         raise RuntimeError(re.sub(r"token=[\w-]+", "token=...", contents[-2500:]))
                     return re.search(r"http://127\.0\.0\.1:\d+/\?token=[\w-]+", contents)
@@ -223,7 +231,11 @@ class Harness:
                 self.http.open(entry, timeout=TIMEOUT).close()
                 yield
             finally:
-                proc.terminate()
+                if os.name == "nt" and proc.poll() is None:
+                    # The npm .cmd launcher owns the DSH process tree.
+                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL)
+                else:
+                    proc.terminate()
                 try:
                     proc.wait(timeout=5)
                 except subprocess.TimeoutExpired:

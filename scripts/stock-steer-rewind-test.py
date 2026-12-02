@@ -32,7 +32,7 @@ class SteerModel(active["InterruptModel"]):
         return super().respond(body, connection, session_id)
 
 
-def exercise(root, running):
+def exercise(root, running, prepare=None):
     model = SteerModel(root)
     old, old_reply = model.add("withdraw-steer")
     corrected, answer = model.add("corrected-steer")
@@ -41,7 +41,10 @@ def exercise(root, running):
     with model.serve() as url:
         try:
             host = helpers["Harness"](root, url)
-            host.prepare()
+            if prepare is None:
+                host.prepare()
+            else:
+                prepare(host)
             tool_result = "keep-tool-result-" + uuid.uuid4().hex
             (host.work / "reference.txt").write_text(tool_result)
             with host.run():

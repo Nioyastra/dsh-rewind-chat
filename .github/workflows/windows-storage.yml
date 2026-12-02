@@ -12,3 +12,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python scripts/windows-storage-probe.py
+
+  dsh-host:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install the official DSH web host
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'rewind-host-tools'
+          npm install --prefix $tools --no-audit --no-fund @deepseek-ai/dsh@0.2.2-rc.5 pnpm@10
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "$tools/node_modules/.bin" >> $env:GITHUB_PATH
+          "DSH_TEST_TOOLS=$tools" >> $env:GITHUB_ENV
+      - name: Check installation, real chat, and single-session rewind
+        run: python -B scripts/windows-host-test.py
