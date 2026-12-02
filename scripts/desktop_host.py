@@ -20,7 +20,8 @@ def desktop(host, *, install_from_ui=False):
             with launch(host) as native:
                 subprocess.run(["node", str(Path(__file__).with_name("desktop-install.mjs")), native["port"], str(host.tarball)],
                                check=True, timeout=120)
-            assert name in json.loads(manifest.read_text())["dsh"]["profile"]["bundles"]
+            bundles = json.loads(manifest.read_text())["dsh"]["profile"]["bundles"]
+            assert name in bundles, f"The desktop profile did not enable the selected bundle: {bundles}"
     elif not desktop_profile.exists():
         # Timing/stop fixtures need the instrumented copy from their isolated Web profile.
         shutil.copytree(root / "data/profiles/web", desktop_profile)

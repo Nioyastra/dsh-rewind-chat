@@ -23,7 +23,10 @@ try {
   assert.ok(await dialog.locator('[data-install-phase="done"]').count(), await dialog.innerText())
   const enable = dialog.getByRole('button', { name: /^(Enable now|立即启用)$/i })
   if (await enable.isVisible()) await enable.click()
-  console.log('PASS installed the candidate from Plugins → Add plugin in DSH Desktop')
+  else await dialog.getByRole('button', { name: /^(Done|完成)$/ }).click()
+  // DSH closes this wizard only after its asynchronous activation finishes.
+  await page.locator('[data-install-phase="done"]').waitFor({ state: 'hidden' })
+  console.log('PASS installed and enabled the candidate from Plugins → Add plugin in DSH Desktop')
 } catch (error) {
   if (page) console.error((await page.locator('body').innerText()).slice(-1800))
   throw error
