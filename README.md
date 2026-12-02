@@ -1,8 +1,18 @@
 # DSH 对话回溯
 
-简体中文 · [English](README.en.md)
+简体中文 · [English](README.en.md) · [DSH 插件市场项目](https://github.com/dsh-market/dsh-market)
 
 在原来的 DeepSeek Harness 聊天里修改最后一条消息，让助手重新回答。之前的问答和聊天链接都会保留。
+
+## 预览
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.webp">
+  <source media="(prefers-color-scheme: light)" srcset="docs/preview-light.webp">
+  <img src="docs/preview-light.webp" width="760" alt="在 DSH 的最后一条用户消息下点回溯，修改文字并重新发送，新的回答出现在原聊天里。">
+</picture>
+
+[浅色预览](docs/preview-light.webp) · [深色预览](docs/preview-dark.webp)
 
 ## 为什么使用
 
@@ -10,13 +20,13 @@
 
 ## 安装
 
-**现在就能安装。** 在 DSH 侧栏打开「插件」→「添加插件」，把下面的地址粘到「包名或地址」，按提示安装并启用。
+**从插件市场安装。** 在 DSH 的「插件市场」搜索 **对话回溯** 或 `chat rewind`，选择 [Yestardays/dsh-plugin-chat-rewind](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/) 并安装。如果暂时搜不到，可以使用下面的安装包。
+
+**使用安装包。** 在 DSH 侧栏打开「插件」→「添加插件」，把下面的地址粘到「包名或地址」，按提示安装并启用。
 
 ```text
 https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/download/v0.3.0/dsh-plugin-chat-rewind-0.3.0.tgz
 ```
-
-**从插件市场安装。** 收录条目同步后，在 DSH 的「插件市场」搜索 **对话回溯** 或 `chat rewind`，找到 `Yestardays/dsh-plugin-chat-rewind` 并点击安装。[插件市场项目](https://github.com/dsh-market/dsh-market) · [收录进度](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20082)
 
 ## 怎么用
 

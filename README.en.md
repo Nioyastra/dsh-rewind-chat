@@ -1,8 +1,18 @@
 # DSH Chat Rewind
 
-[简体中文](README.md) · English
+[简体中文](README.md) · English · [DSH Plugin Market project](https://github.com/dsh-market/dsh-market)
 
 Edit your last message and get a fresh answer in the same DeepSeek Harness chat. Earlier messages and the chat link stay intact.
+
+## Preview
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.en.webp">
+  <source media="(prefers-color-scheme: light)" srcset="docs/preview-light.en.webp">
+  <img src="docs/preview-light.en.webp" width="760" alt="Click Rewind under the last user message in DSH, edit the text, and send again. The new answer appears in the same chat.">
+</picture>
+
+[Light preview](docs/preview-light.en.webp) · [Dark preview](docs/preview-dark.en.webp)
 
 ## Why use it?
 
@@ -10,13 +20,13 @@ A follow-up like “I meant Suzhou” leaves the wrong city and its answer in th
 
 ## Installation
 
-**Install now.** In the DSH sidebar, open **Plugins → Add plugin**. Paste the URL below into **Package name or address**, then follow the prompts to install and enable it.
+**From the plugin market.** In DSH’s plugin market, search for **chat rewind** or **edit message** and install [Yestardays/dsh-plugin-chat-rewind](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/). If it hasn’t appeared in your results yet, use the release package below.
+
+**From the release package.** In the DSH sidebar, open **Plugins → Add plugin**. Paste the URL below into **Package name or address**, then follow the prompts to install and enable it.
 
 ```text
 https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/download/v0.3.0/dsh-plugin-chat-rewind-0.3.0.tgz
 ```
-
-**Install from the plugin market.** Once the listing appears in DSH’s plugin market, search for **chat rewind** or **edit message**, find `Yestardays/dsh-plugin-chat-rewind`, and click **Install**. [Plugin market project](https://github.com/dsh-market/dsh-market) · [Track the listing](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20082)
 
 ## Usage
 
