@@ -38,19 +38,19 @@
 
 ## 安装
 
-**安装正式版。** 在 DSH 的「插件市场」搜索 **对话回溯** 或 `chat rewind`，选择 [Yestardays/dsh-plugin-chat-rewind](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/) 并安装。如果市场显示的是旧版本，可以用下面的地址直接安装 v0.5.0。
+**安装正式版。** 在 DSH 的「插件市场」搜索 **对话回溯** 或 `chat rewind`，选择 [Yestardays/dsh-plugin-chat-rewind](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/) 并安装。下面的安装地址始终指向最新正式版。
 
 **使用安装包。** 在 DSH 侧栏打开「插件」→「添加插件」，把下面的地址粘到「包名或地址」，按提示安装并启用。
 
 ```text
-https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/download/v0.5.0/dsh-plugin-chat-rewind-0.5.0.tgz
+https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/latest/download/dsh-plugin-chat-rewind.tgz
 ```
 
 **试用当前源码。** 在仓库根目录运行 `npm pack`，在 DSH 的「添加插件」中填入生成的 `.tgz` 文件的绝对路径。
 
 ## 兼容与边界
 
-**运行中回溯已在 macOS 上的 DSH Desktop `0.2.2-rc.5` 验证。** 市场按发布包的版本声明判断兼容性。
+**v0.5.0 的宿主版本要求为 DSH `0.2.2-rc.5`。** macOS 桌面端已实测运行中回溯。Linux ARM64 已通过 82 项自动化测试，并在 DSH Web 宿主上实测了运行中及重启后的追问回溯。Windows 原生宿主的会话存储暂不支持回溯。
 
 <details>
 <summary>正式版 v0.3.0 在其他版本上的历史实测（Apple Silicon）</summary>

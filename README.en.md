@@ -38,19 +38,19 @@ If another window submits a new prompt, or a subagent is working on two tasks th
 
 ## Installation
 
-**Install the released version.** In DSH’s plugin market, search for **chat rewind** or **edit message** and install [Yestardays/dsh-plugin-chat-rewind](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/). If the market lists an older version, use the package URL below to install v0.5.0 directly.
+**Install the released version.** In DSH’s plugin market, search for **chat rewind** or **edit message** and install [Yestardays/dsh-plugin-chat-rewind](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/). The package URL below tracks the latest stable release.
 
 **From the release package.** In the DSH sidebar, open **Plugins → Add plugin**. Paste the URL below into **Package name or address**, then follow the prompts to install and enable it.
 
 ```text
-https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/download/v0.5.0/dsh-plugin-chat-rewind-0.5.0.tgz
+https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/latest/download/dsh-plugin-chat-rewind.tgz
 ```
 
 **Try the current source.** Run `npm pack` in the repository root and enter the absolute path of the resulting `.tgz` in DSH’s **Add plugin** dialog.
 
 ## Compatibility and limits
 
-**Rewinding a running task has been verified on DSH Desktop `0.2.2-rc.5` on macOS.** The market checks compatibility against the published package’s version declaration.
+**v0.5.0 requires DSH `0.2.2-rc.5`.** Rewinding a running task was verified on macOS Desktop. Linux ARM64 passed all 82 automated tests. Its DSH web host also passed follow-up rewind checks during a reply and after a restart. Rewinding on a native Windows host is currently unsupported.
 
 <details>
 <summary>Earlier tests of release v0.3.0 on other DSH versions (Apple Silicon)</summary>
