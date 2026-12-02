@@ -181,6 +181,9 @@ class Harness:
         )
 
     def prepare(self, *, branch_baseline=False):
+        if not branch_baseline and os.environ.get("DSH_TEST_TARBALL"):
+            self.install(Path(os.environ["DSH_TEST_TARBALL"]).resolve(strict=True))
+            return
         package_dir = REPO
         if branch_baseline:
             # Historical controls exercise the published branch protocol, which
@@ -198,6 +201,7 @@ class Harness:
         self.install(tarball)
 
     def install(self, tarball):
+        self.tarball = tarball
         subprocess.run([self.dsh, "web", "--dump-config"], cwd=self.work, env=self.env,
                        stdout=subprocess.DEVNULL, check=True)
         subprocess.run([self.dsh, "plugin", "--profile", "web", "add", str(tarball),

@@ -1,4 +1,4 @@
-name: Windows storage probe
+name: Verify native chat rewind
 
 on: workflow_dispatch
 
@@ -6,42 +6,128 @@ permissions:
   contents: read
 
 jobs:
-  file-replacement:
-    runs-on: windows-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - run: python scripts/windows-storage-probe.py
-
-  dsh-host:
-    name: DSH ${{ matrix.dsh }} on Windows
-    runs-on: windows-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        dsh: ['0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5']
-    env:
-      DSH_VERSION: ${{ matrix.dsh }}
+  package:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Install the official DSH web host
+      - run: npm ci --ignore-scripts && npm test
+      - run: npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rewind-package
+          path: ${{ runner.temp }}/dsh-plugin-chat-rewind-*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  dsh-host:
+    needs: package
+    name: DSH ${{ matrix.dsh }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest]
+        dsh: ['0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5']
+        include:
+          - os: ubuntu-24.04-arm
+            dsh: '0.2.2-rc.5'
+    env:
+      DSH_VERSION: ${{ matrix.dsh }}
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: rewind-package
+          path: ${{ runner.temp }}/rewind-package
+      - name: Install the official DSH host
+        shell: pwsh
         run: |
           $tools = Join-Path $env:RUNNER_TEMP 'rewind-host-tools'
           npm install --prefix $tools --no-audit --no-fund "@deepseek-ai/dsh@$env:DSH_VERSION" pnpm@10
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "$tools/node_modules/.bin" >> $env:GITHUB_PATH
-          "DSH_TEST_TOOLS=$tools" >> $env:GITHUB_ENV
-      - name: Check installation, single-session rewind, and preservation of related chats
+          $package = Get-Item "$env:RUNNER_TEMP/rewind-package/*.tgz"
+          "DSH_TEST_TARBALL=$($package.FullName)" >> $env:GITHUB_ENV
+      - name: Verify host version
+        shell: pwsh
         run: |
           $actual = dsh --version
           if ($LASTEXITCODE -ne 0 -or $actual -ne $env:DSH_VERSION) { throw "Expected DSH $env:DSH_VERSION, got '$actual'" }
-          python -B scripts/windows-host-test.py
-      - name: Clean up the test installation
+      - name: Verify native storage operations
+        if: runner.os == 'Windows' && matrix.dsh == '0.2.2-rc.5'
+        run: |
+          npm ci --ignore-scripts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm test
+      - name: Edit a running follow-up and a cold conversation
+        run: python -B scripts/stock-steer-rewind-test.py
+      - name: Rewind new and reused subagents and preserve unaffected subagents
+        run: python -B scripts/stock-child-rewind-test.py --tool subagent_fork
+      - name: Recover a single chat after forced host termination
+        run: python -B scripts/stock-crash-test.py
+      - name: Read the complete old or new family after forced termination and offline uninstall
+        run: python -B scripts/stock-child-crash-test.py
+      - name: Clean up the installation and package
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($name in 'rewind-host-tools', 'rewind-package') {
+            $path = Join-Path $env:RUNNER_TEMP $name
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop }
+          }
+
+  desktop:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: rewind-package
+          path: ${{ runner.temp }}/rewind-desktop
+      - name: Extract the official Windows x64 desktop release
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'rewind-desktop'
+          $installer = Join-Path $root 'dsh.exe'
+          curl.exe --fail --location --silent --show-error --retry 2 -o $installer 'https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-0.2.2-rc.5-win-x64.exe'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $expected = 'fuoQRNZstCSpgmXpmrUrEtx4+dQ0VJg0zkBtMBFqP8E772upeG6Wx3aR+3D2mD57QGCqa+S7u8h5l1x1l6SxIg=='
+          if ((Get-FileHash $installer -Algorithm SHA512).Hash -ne [Convert]::ToHexString([Convert]::FromBase64String($expected))) { throw 'Desktop installer hash mismatch' }
+          7z x -y "-o$root/nsis" $installer | Out-Null
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $payload = @(Get-ChildItem "$root/nsis" -Recurse -Filter 'app-64.7z')
+          if ($payload.Count -ne 1) { throw 'Missing Windows x64 desktop payload' }
+          7z x -y "-o$root/app" $payload[0].FullName | Out-Null
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = Get-Item "$root/app/DeepSeek Harness.exe"
+          "DSH_TEST_DESKTOP_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+          $package = Get-Item "$root/*.tgz"
+          "DSH_TEST_TARBALL=$($package.FullName)" >> $env:GITHUB_ENV
+          npm install --prefix "$root/tools" --no-audit --no-fund '@deepseek-ai/dsh@0.2.2-rc.5' pnpm@10 playwright@1.65.2
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "$root/tools/node_modules/.bin" >> $env:GITHUB_PATH
+          $playwright = [Uri]::new((Get-Item "$root/tools/node_modules/playwright/index.mjs").FullName)
+          "PLAYWRIGHT_MODULE=$($playwright.AbsoluteUri)" >> $env:GITHUB_ENV
+      - name: Edit, resend and reopen the same chat in DSH Desktop
+        run: python -B scripts/stock-browser-test.py --desktop
+      - name: Interrupt and rewind a reused subagent in DSH Desktop
+        run: python -B scripts/active-rewind-test.py --desktop --case reused
+      - name: Clean up the desktop installation and test tools
         if: always()
         run: |
-          $tools = Join-Path $env:RUNNER_TEMP 'rewind-host-tools'
-          if (Test-Path -LiteralPath $tools) { Remove-Item -LiteralPath $tools -Recurse -Force -ErrorAction Stop }
+          $root = Join-Path $env:RUNNER_TEMP 'rewind-desktop'
+          if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop }

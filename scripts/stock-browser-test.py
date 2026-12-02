@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 from desktop_host import desktop
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--desktop", action="store_true", help="Drive the official macOS Electron application instead of two web windows.")
+parser.add_argument("--desktop", action="store_true", help="Drive the official Electron desktop application.")
 parser.add_argument("--capture", help="Save a cropped screenshot of the synthetic latest user message and its native action row.")
 parser.add_argument("--capture-editor", help="Save the adjacent edit form and native composer while editing the synthetic message.")
 args = parser.parse_args()
