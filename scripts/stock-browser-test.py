@@ -81,9 +81,9 @@ with tempfile.TemporaryDirectory(prefix="dsh-stock-rewind-ui-") as directory, mo
         if not args.desktop:
             drive(host, payload)
     if args.desktop:
-        with desktop(host) as native:
+        with desktop(host, install_from_ui=True) as native:
             drive(host, {**payload, "desktopPort": native["port"]})
-        with desktop(host) as native:
+        with desktop(host, install_from_ui=True) as native:
             drive(host, {**payload, "desktopPort": native["port"], "cold": True})
     else:
         with host.run(port=port):

@@ -310,7 +310,7 @@ def run():
                         for item in items:
                             run_api(host, model, item)
                 if args.desktop:
-                    with desktop(host) as native:
+                    with desktop(host, install_from_ui=not args.measure_signals and args.case != "native-stop") as native:
                         payload = dict(port=native["port"], root=str(root), items=items, measureSignals=args.measure_signals)
                         subprocess.run(["node", str(Path(__file__).with_name("active-rewind-desktop.mjs"))],
                                        input=json.dumps(payload), text=True, check=True)

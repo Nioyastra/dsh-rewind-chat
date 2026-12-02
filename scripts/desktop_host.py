@@ -2,26 +2,38 @@
 import contextlib
 import json
 import os
+from pathlib import Path
 import shutil
 import subprocess
 import time
 
 
 @contextlib.contextmanager
-def desktop(host):
+def desktop(host, *, install_from_ui=False):
     root = host.root
     desktop_profile = root / "data/profiles/desktop"
-    if not desktop_profile.exists():
-        if os.name == "nt":
-            subprocess.run([host.dsh, "plugin", "--profile", "desktop", "add", str(host.tarball), "--ignore-scripts", "--offline"],
-                           cwd=host.work, env=host.env, check=True, stdout=subprocess.DEVNULL)
-        else:
-            shutil.copytree(root / "data/profiles/web", desktop_profile)
     manifest = desktop_profile / "package.json"
-    package = json.loads(manifest.read_text())
-    package["name"] = "dsh-profile-desktop"
-    manifest.write_text(json.dumps(package))
     (root / "data/cordis.patch.yml").write_text(host.overlay.read_text())
+    if install_from_ui:
+        name = "dsh-plugin-chat-rewind"
+        if not manifest.exists() or name not in json.loads(manifest.read_text())["dsh"]["profile"]["bundles"]:
+            with launch(host) as native:
+                subprocess.run(["node", str(Path(__file__).with_name("desktop-install.mjs")), native["port"], str(host.tarball)],
+                               check=True, timeout=120)
+            assert name in json.loads(manifest.read_text())["dsh"]["profile"]["bundles"]
+    elif not desktop_profile.exists():
+        # Timing/stop fixtures need the instrumented copy from their isolated Web profile.
+        shutil.copytree(root / "data/profiles/web", desktop_profile)
+        package = json.loads(manifest.read_text())
+        package["name"] = "dsh-profile-desktop"
+        manifest.write_text(json.dumps(package))
+    with launch(host) as native:
+        yield native
+
+
+@contextlib.contextmanager
+def launch(host):
+    root = host.root
     user_data = root / "electron"
     binary = os.environ.get("DSH_TEST_DESKTOP_EXE", "/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness")
     (user_data / "DevToolsActivePort").unlink(missing_ok=True)
@@ -33,7 +45,7 @@ def desktop(host):
                                 cwd=host.work, stdout=log, stderr=log)
         try:
             port = user_data / "DevToolsActivePort"
-            for _ in range(200):
+            for _ in range(400):
                 if port.exists(): break
                 if proc.poll() is not None: raise RuntimeError(f"Isolated DSH Desktop stopped during startup (exit {proc.returncode})")
                 time.sleep(0.1)
