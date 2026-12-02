@@ -50,7 +50,14 @@ https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/latest/download/ds
 
 ## Compatibility and limits
 
-**v0.5.0 requires DSH `0.2.2-rc.5`.** Rewinding a running task was verified on macOS Desktop. Linux ARM64 passed all 82 automated tests. Its DSH web host also passed follow-up rewind checks during a reply and after a restart. Rewinding on a native Windows host is currently unsupported.
+| Plugin version | Supported DSH hosts |
+| --- | --- |
+| v0.6.0 (current source) | `0.2.2-rc.2`, `0.2.2-rc.3`, `0.2.2-rc.4`, `0.2.2-rc.5` |
+| v0.5.0 | `0.2.2-rc.5` |
+
+All four DSH hosts passed checks on macOS for rewinding during a reply, editing a follow-up after a restart, and keeping parent and subagent histories consistent after a process was killed during a write. DSH `0.2.2-rc.1` could not pause new subagent work during a rewind. Neither `0.2.3-alpha.2` nor `.3` returned a rewindable message for the test chat.
+
+The plugin has been tested on macOS Desktop and on the Linux ARM64 web host (DSH `0.2.2-rc.5`). **Native Windows hosts are currently unsupported.** A rewind must commit the parent and subagent histories together so both show the same turn after a crash. The current implementation relies on POSIX directory sync and a symbolic link switch. Windows support will require verifying atomic replacement and recovery for one chat first, then committing multiple chats together.
 
 <details>
 <summary>Earlier tests of release v0.3.0 on other DSH versions (Apple Silicon)</summary>
