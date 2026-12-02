@@ -87,7 +87,7 @@ async function verify() {
   if (cold) {
     const page = pages[0]
     await openHome(page)
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('dsh.sessions.current')).sessionId), id)
+    await page.waitForFunction(id => JSON.parse(localStorage.getItem('dsh.sessions.current'))?.sessionId === id, id)
     await verifyLatest(page, 'restart')
     if (stock) for (const turn of nextTurns.slice(0, desktop ? 1 : 2)) await textInChat(page, turn.answer).waitFor()
     console.log('PASS restarting the host restores the unmodified original selection to revision two')

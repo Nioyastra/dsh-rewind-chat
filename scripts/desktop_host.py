@@ -53,12 +53,16 @@ def launch(host):
             else: raise RuntimeError("DSH Desktop debugging port did not open")
             yield {"port": port.read_text().splitlines()[0]}
         finally:
-            if os.name == "nt" and proc.poll() is None:
-                subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL)
-            else:
-                proc.terminate()
             try:
-                proc.wait(timeout=8)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
+                if proc.poll() is None and port.is_file():
+                    number = port.read_text().splitlines()[0]
+                    subprocess.run(["node", str(Path(__file__).with_name("desktop-quit.mjs")),
+                                    number], check=True, timeout=12)
+                    proc.wait(timeout=15)
+            finally:
+                if proc.poll() is None:
+                    if os.name == "nt":
+                        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL)
+                    else:
+                        proc.kill()
+                    proc.wait()
