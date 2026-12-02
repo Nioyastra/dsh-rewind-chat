@@ -1,0 +1,60 @@
+name: Publish marketplace package
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag (e.g. v0.5.0)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: marketplace-package-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare and upload the stable download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          release=$(gh release view "$TAG" --json isDraft,isPrerelease,assets)
+          jq -e '(.isDraft or .isPrerelease) | not' <<< "$release" >/dev/null
+          name=dsh-plugin-chat-rewind
+          version=$(node -p "require('./package.json').version")
+          test "$TAG" = "v$version"
+          versioned="$name-$version.tgz"
+          stable="$name.tgz"
+          if jq -e --arg file "$versioned" '.assets | any(.name == $file)' <<< "$release" >/dev/null; then
+            gh release download "$TAG" --pattern "$versioned" --dir "$RUNNER_TEMP"
+          else
+            npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          fi
+          tar -xOzf "$RUNNER_TEMP/$versioned" package/package.json |
+            jq -e --arg name "$name" --arg version "$version" '.name == $name and .version == $version' >/dev/null
+          if jq -e --arg file "$stable" '.assets | any(.name == $file)' <<< "$release" >/dev/null; then
+            gh release download "$TAG" --pattern "$stable" --dir "$RUNNER_TEMP"
+            cmp "$RUNNER_TEMP/$versioned" "$RUNNER_TEMP/$stable"
+          else
+            cp "$RUNNER_TEMP/$versioned" "$RUNNER_TEMP/$stable"
+            gh release upload "$TAG" "$RUNNER_TEMP/$stable"
+          fi
