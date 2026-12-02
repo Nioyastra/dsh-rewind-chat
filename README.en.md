@@ -22,6 +22,8 @@ Each subagent has its own chat history. Rewind checks how far each had gotten be
 2. The editor shows which subagent histories will be kept, shortened, or removed. Choose **Send again** once. If an agent is still stopping, Rewind waits, checks the histories again, and submits the correction in the same chat.
 3. **Press Esc if you change your mind.** If Rewind interrupted the task, it discards your draft and runs the original prompt again. If the task had already finished or you had already stopped all the affected work yourself, Esc just closes the editor. Running the prompt again may repeat tool calls. Existing file edits and messages already sent to external services remain in effect.
 
+**You can also edit a follow-up sent during a reply.** If DSH first read the follow-up in a later step, click Rewind under that message. The earlier reply and tool results stay in the chat, and only the edited follow-up runs again. This also works in older, completed chats. If DSH read both inputs in the same step, the button explains why they cannot be separated.
+
 If another window submits a new prompt, or a subagent is working on two tasks that cannot be separated, the editor explains the conflict and keeps your draft. You can check again once the situation changes.
 
 ## Preview
@@ -36,12 +38,12 @@ If another window submits a new prompt, or a subagent is working on two tasks th
 
 ## Installation
 
-**Install the released version.** In DSH’s plugin market, search for **chat rewind** or **edit message** and install [Yestardays/dsh-plugin-chat-rewind](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/). If the market lists an older version, use the package URL below to install v0.4.0 directly.
+**Install the released version.** In DSH’s plugin market, search for **chat rewind** or **edit message** and install [Yestardays/dsh-plugin-chat-rewind](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/). If the market lists an older version, use the package URL below to install v0.5.0 directly.
 
 **From the release package.** In the DSH sidebar, open **Plugins → Add plugin**. Paste the URL below into **Package name or address**, then follow the prompts to install and enable it.
 
 ```text
-https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/download/v0.4.0/dsh-plugin-chat-rewind-0.4.0.tgz
+https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/download/v0.5.0/dsh-plugin-chat-rewind-0.5.0.tgz
 ```
 
 **Try the current source.** Run `npm pack` in the repository root and enter the absolute path of the resulting `.tgz` in DSH’s **Add plugin** dialog.

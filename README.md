@@ -22,6 +22,8 @@
 2. 编辑框会列出哪些子助手保留原记录、哪些撤回本轮记录、哪些整段对话会被移除。点一次 **重新发送** 即可。如果助手还在收尾，插件会等它们停稳，再次核对影响范围，然后在原聊天发送更正后的消息。
 3. **改变主意时按 Esc。** 如果是回溯打断了任务，插件会丢弃草稿，用点回溯时的原文重新执行一轮。如果任务已经结束，或你此前已手动停止所有相关任务，Esc 只关闭编辑框。重跑可能再次调用工具，已经写入的文件和已发送的外部消息仍然存在。
 
+**运行中追加的追问也可以单独回溯。** 如果 DSH 在下一步才读到追问，点击追问下的回溯按钮，就能保留此前的回答和工具结果，只重发修改后的追问。已结束的旧会话也适用。如果 DSH 在同一步读到了两条输入，按钮会提示无法单独回溯。
+
 如果另一个窗口发来了新消息，或某个子助手同时处理两轮分不开的工作，编辑框会说明原因并保留草稿。你可以在状态变化后重新核对。
 
 ## 预览
@@ -36,12 +38,12 @@
 
 ## 安装
 
-**安装正式版。** 在 DSH 的「插件市场」搜索 **对话回溯** 或 `chat rewind`，选择 [Yestardays/dsh-plugin-chat-rewind](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/) 并安装。如果市场显示的是旧版本，可以用下面的地址直接安装 v0.4.0。
+**安装正式版。** 在 DSH 的「插件市场」搜索 **对话回溯** 或 `chat rewind`，选择 [Yestardays/dsh-plugin-chat-rewind](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/) 并安装。如果市场显示的是旧版本，可以用下面的地址直接安装 v0.5.0。
 
 **使用安装包。** 在 DSH 侧栏打开「插件」→「添加插件」，把下面的地址粘到「包名或地址」，按提示安装并启用。
 
 ```text
-https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/download/v0.4.0/dsh-plugin-chat-rewind-0.4.0.tgz
+https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/download/v0.5.0/dsh-plugin-chat-rewind-0.5.0.tgz
 ```
 
 **试用当前源码。** 在仓库根目录运行 `npm pack`，在 DSH 的「添加插件」中填入生成的 `.tgz` 文件的绝对路径。

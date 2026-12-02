@@ -148,3 +148,59 @@ test('a native Stop that is still unwinding owns the interruption; an immediate 
   finish()
   assert.equal((await preparing).interrupted, false)
 })
+
+test('latest and begin agree when a cut would discard inherited history', async t => {
+  const { owner, request, ctx, agent, finish } = await conversation(t)
+  finish()
+  agent.session.inheritedEventCount = 1
+  const observe = ctx.sessionQuery.observeSession
+  ctx.sessionQuery.observeSession = async id => ({ ...await observe(id), inheritedEventCount: 1 })
+  const { point } = await readLatest(ctx, request, owner)
+  assert.equal(point.editable, false)
+  assert.equal(point.canInterrupt, false)
+  assert.equal(point.canDraft, false)
+  assert.equal(point.reasonCode, 'invalid-cut')
+  await assert.rejects(owner.begin(request), { code: point.reasonCode })
+  assert.equal(agent.stops, 0)
+})
+
+test('two user messages read in one step cannot interrupt or rewind that shared work', async t => {
+  const { owner, request, ctx, emit, agent, finish } = await conversation(t)
+  const followup = { id: 'steer', source: { kind: 'user' }, content: [{ type: 'text', text: 'follow-up' }] }
+  const revision = agent.session.snapshotEvents().length
+  emit('agent/inbox/spliced', { target: 'next-step', start: 0, inserted: [followup] })
+  emit('agent/inbox/spliced', { target: 'next-step', start: 0, removedCount: 1, inserted: [] })
+  emit('user/message', followup, { surfaceOp: 'append' })
+  const target = { ...request, turnId: followup.id, revision }
+  async function check() {
+    const { point } = await readLatest(ctx, target, owner)
+    assert.equal(point.editable, false)
+    assert.equal(point.canInterrupt, false)
+    assert.equal(point.reasonCode, 'shared-step')
+    await assert.rejects(owner.begin(target), { code: point.reasonCode })
+  }
+  await check()
+  finish()
+  await check()
+  assert.equal(agent.stops, 0)
+})
+
+test('a completed steer cannot discard the late settlement of a retained background job', async t => {
+  const { owner, request, ctx, emit, agent, finish } = await conversation(t)
+  const followup = { id: 'steer', source: { kind: 'user' }, content: [{ type: 'text', text: 'follow-up' }] }
+  emit('step/start', { turn: 1, step: 1 })
+  emit('job/registered', { jobId: 'from-before-the-steer' })
+  emit('step/end', { turn: 1, step: 1 })
+  const target = { ...request, turnId: followup.id, revision: agent.session.snapshotEvents().length }
+  emit('agent/inbox/spliced', { target: 'next-step', start: 0, inserted: [followup] })
+  emit('agent/inbox/spliced', { target: 'next-step', start: 0, inserted: [], removedCount: 1 })
+  emit('step/start', { turn: 1, step: 2 })
+  emit('user/message', followup, { surfaceOp: 'append' })
+  emit('job/settled', { jobId: 'from-before-the-steer' })
+  emit('step/end', { turn: 1, step: 2 })
+  finish()
+  const { point } = await readLatest(ctx, target, owner)
+  assert.equal(point.editable, false)
+  assert.equal(point.reasonCode, 'overlapping-job')
+  await assert.rejects(owner.begin(target), { code: point.reasonCode })
+})
