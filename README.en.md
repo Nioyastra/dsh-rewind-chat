@@ -26,13 +26,13 @@ If another window submits a new prompt, or a subagent is working on two tasks th
 
 ## Preview
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.en.webp">
-  <source media="(prefers-color-scheme: light)" srcset="docs/preview-light.en.webp">
-  <img src="docs/preview-light.en.webp" width="760" alt="Click Rewind under the last user message in DSH, edit the text, and send again. The new answer appears in the same chat.">
-</picture>
+### Light · Edit and send again
 
-[Light preview](docs/preview-light.en.webp) · [Dark preview](docs/preview-dark.en.webp)
+<img src="docs/preview-light.en.webp" width="760" alt="Rewind while the weather subagent is checking Shanghai. Change the city to Suzhou, review the affected history, and send again. The Hangzhou reply stays in the same chat.">
+
+### Dark · Press Esc to rerun the original
+
+<img src="docs/preview-dark.en.webp" width="760" alt="Interrupt the Shanghai lookup with Rewind and edit the city to Suzhou. Press Esc to discard the draft. The Shanghai lookup runs again in the same chat.">
 
 ## Installation
 

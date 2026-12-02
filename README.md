@@ -26,13 +26,13 @@
 
 ## 预览
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.webp">
-  <source media="(prefers-color-scheme: light)" srcset="docs/preview-light.webp">
-  <img src="docs/preview-light.webp" width="760" alt="在 DSH 的最后一条用户消息下点回溯，修改文字并重新发送，新的回答出现在原聊天里。">
-</picture>
+### 浅色 · 修改并重新发送
 
-[浅色预览](docs/preview-light.webp) · [深色预览](docs/preview-dark.webp)
+<img src="docs/preview-light.webp" width="760" alt="天气子助手还在查上海时点回溯，将原文改为苏州。编辑框列出要撤回的本轮记录，重新发送后，同一聊天保留杭州的回答并收到苏州的回答。">
+
+### 深色 · 按 Esc 重跑原文
+
+<img src="docs/preview-dark.webp" width="760" alt="回溯打断查询上海的任务后，在编辑框把上海改为苏州。按 Esc 放弃草稿，同一聊天重新收到上海的回答。">
 
 ## 安装
 
