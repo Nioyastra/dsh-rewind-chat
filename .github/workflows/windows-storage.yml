@@ -1,0 +1,14 @@
+name: Windows storage probe
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  file-replacement:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scripts/windows-storage-probe.py
