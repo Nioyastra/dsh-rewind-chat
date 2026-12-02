@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-chat-rewind",
-  "version": "0.6.0",
-  "description": "Stop the current task and rewind the latest message and its subagent history in the same DeepSeek Harness chat.",
+  "version": "0.7.0",
+  "description": "Edit the latest DSH message and rewind its subagent history on macOS, Linux and Windows (local NTFS).",
   "license": "MIT",
   "author": "Yestardays",
   "repository": {
@@ -19,12 +19,17 @@
   "peerDependencies": {
     "@deepseek-ai/cordis": "4.1.0",
     "@deepseek-ai/dsh-agent": ">=0.2.2-rc.2 <=0.2.2-rc.5",
-    "@deepseek-ai/dsh-session": ">=0.2.2-rc.2 <=0.2.2-rc.5"
+    "@deepseek-ai/dsh-session": ">=0.2.2-rc.2 <=0.2.2-rc.5",
+    "@deepseek-ai/dsh-session-persistence-jsonl": ">=0.2.2-rc.2 <=0.2.2-rc.5"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-session-persistence-jsonl": { "optional": true }
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.1.0",
     "@deepseek-ai/dsh-agent": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-session": "0.2.2-rc.5"
+    "@deepseek-ai/dsh-session": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-session-persistence-jsonl": "0.2.2-rc.5"
   },
   "type": "module",
   "main": "./lib/index.js",

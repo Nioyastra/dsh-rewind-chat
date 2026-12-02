@@ -27,7 +27,7 @@ def test_crash(before_publish):
         host.prepare()
         helper = host.plugin.parent / "lib" / "stock-storage.js"
         original = helper.read_text()
-        site = "    await rename(temp, path)" if before_publish else "    await directory.sync()"
+        site = "    if (windows) replaceWindowsFile(temp, path)" if before_publish else "    await directory?.sync()"
         assert original.count(site) == 1
         kill = '    process.kill(process.pid, "SIGKILL")'
         replace_test_copy(helper, original.replace(site, kill + "\n" + site if before_publish else site + "\n" + kill))
@@ -74,4 +74,4 @@ if __name__ == "__main__":
     for before in (True, False):
         test_crash(before)
         print("PASS same-chat SIGKILL " + ("before rename recovered original, retry committed" if before
-              else "after directory fsync recovered correction by reopening") + ", one corrected model request", flush=True)
+              else "after publication recovered correction by reopening") + ", one corrected model request", flush=True)

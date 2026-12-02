@@ -47,7 +47,8 @@ async function conversation(t) {
   nativeOwner.fiber = {}
   const services = {
     agentLoop: loop, sessionController: { ctx: nativeOwner },
-    sessionPersistence: { name: 'session-persistence-jsonl', open() {}, stat() {}, encodeMaterialization() {}, list: () => [] },
+    sessionPersistence: { name: 'session-persistence-jsonl', open() {}, stat: () => ({ location: { path: process.execPath } }),
+      encodeMaterialization() {}, list: () => [] },
   }
   const ctx = {
     agents, sessionQuery: { observeSession: async () => ({

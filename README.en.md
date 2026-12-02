@@ -55,4 +55,4 @@ https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/latest/download/ds
 
 ## Compatibility and limits
 
-The latest release supports DSH `0.2.2-rc.2` through `0.2.2-rc.5` on macOS and Linux. Native Windows is currently unsupported.
+v0.7.0 supports DSH `0.2.2-rc.2` through `0.2.2-rc.5` on macOS, Linux and Windows x64. On Windows, store DSH chats on a local NTFS drive. Rewinding the main chat and its subagents together also requires NTFS transaction support on that drive.

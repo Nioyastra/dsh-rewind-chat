@@ -6,6 +6,7 @@ import { dirname, join, relative } from 'node:path'
 import test from 'node:test'
 import { publishNativeTree, recoverNativeTrees } from '../lib/stock-tree-storage.js'
 import { publishNativeHistory } from '../lib/stock-storage.js'
+import { commitWindowsTree } from '../lib/stock-windows-storage.js'
 
 const posix = { skip: process.platform === 'win32' }
 const ids = ['parent', 'retained', 'retired']
@@ -36,7 +37,7 @@ async function setup(t) {
   return { base, paths, leases, store, publish }
 }
 
-test('rewrites parent and retained child together, retires a new child, and preserves all native lock inodes', posix, async t => {
+test('rewrites parent and retained child together, retires a new child, and preserves all native lock inodes', async t => {
   const { paths, publish } = await setup(t)
   const locks = await Promise.all(paths.map(path => stat(join(dirname(path), 'session.lock'))))
   await publish()
@@ -52,7 +53,7 @@ test('rewrites parent and retained child together, retires a new child, and pres
   }
 })
 
-test('failed encoding and older child generations preserve every original byte', posix, async t => {
+test('failed encoding and older child generations preserve every original byte', async t => {
   const { paths, store, publish } = await setup(t)
   const historic = join(dirname(paths[2]), 'session.v3.jsonl')
   await writeFile(historic, 'historical child')
@@ -68,12 +69,22 @@ test('failed encoding and older child generations preserve every original byte',
   for (const path of paths) assert.equal((await lstat(path)).nlink, 1)
 })
 
-test('a redirected child directory is refused before any canonical path changes', posix, async t => {
+test('Windows rolls back an already staged parent replacement if retiring a child fails', { skip: process.platform !== 'win32' }, async t => {
+  const { paths } = await setup(t)
+  const stage = paths[0] + '.pending'
+  await writeFile(stage, 'new parent')
+  assert.throws(() => commitWindowsTree([{ path: paths[0], stage }, { path: paths[2] + '.missing' }]),
+    { code: 'windows-transaction' })
+  assert.deepEqual(await Promise.all(paths.map(path => readFile(path, 'utf8'))), before)
+  assert.equal(await readFile(stage, 'utf8'), 'new parent')
+})
+
+test('a redirected child directory is refused before any canonical path changes', async t => {
   const { base, paths, publish } = await setup(t)
   const directory = dirname(paths[1])
   const moved = join(base, 'moved')
   await rename(directory, moved)
-  await symlink(moved, directory)
+  await symlink(moved, directory, process.platform === 'win32' ? 'junction' : 'dir')
   await assert.rejects(publish(), { code: 'storage-unsupported' })
   assert.deepEqual(await Promise.all(paths.map(path => readFile(path, 'utf8'))), before)
   for (const path of paths) assert.ok((await lstat(path)).isFile())

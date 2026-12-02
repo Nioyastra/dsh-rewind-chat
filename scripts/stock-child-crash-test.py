@@ -23,18 +23,20 @@ contains, wait = stock["contains"], stock["wait"]
 def stop_at_pointer(plugin, marker, before):
     # A test-only barrier in the isolated installed copy pauses the writer.
     # Replace, never overwrite, a possible package-manager hard link.
-    helper = plugin.parent / "lib" / "stock-tree-storage.js"
+    windows = os.name == "nt"
+    helper = plugin.parent / "lib" / ("stock-windows-storage.js" if windows else "stock-tree-storage.js")
     lines = helper.read_text().splitlines()
-    switch = "    await rename(join(transaction, 'next'), join(transaction, 'active'))"
+    switch = "    if (!tx.commit(handle)) throw transactionError()" if windows else "    await rename(join(transaction, 'next'), join(transaction, 'active'))"
     assert lines.count(switch) == 1, "transaction publication site has changed"
     index = lines.index(switch)
-    assert lines[index + 1:index + 3] == ["    switched = true", "    await syncDir(transaction)"]
-    insert_at = index if before else index + 3
+    after = ["    committed = true"] if windows else ["    switched = true", "    await syncDir(transaction)"]
+    assert lines[index + 1:index + 1 + len(after)] == after
+    insert_at = index if before else index + 1 + len(after)
     lines[insert_at:insert_at] = [
-        "    const { writeFileSync } = await import('node:fs')",
         f"    writeFileSync({json.dumps(str(marker))}, String(process.pid))",
-        "    await new Promise(() => {})",
+        "    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0)" if windows else "    await new Promise(() => {})",
     ]
+    lines.insert(0, "import { writeFileSync } from 'node:fs'")
     replacement = "\n".join(lines) + "\n"
     temporary = helper.with_suffix(".test-stage")
     temporary.write_text(replacement)
@@ -50,15 +52,21 @@ def kill_commit(host, params, marker, child, competing):
             return marker.read_text() if marker.exists() else None
         pid = int(wait(at_barrier, "isolated host reached publication boundary"))
         try:
-            try:
-                host.remote("subagents/prompt", {"request": {"childSessionId": child, "delivery": "queue",
-                            "requestId": str(uuid.uuid4()), "content": [{"type": "text", "text": competing}]}})
-            except RuntimeError as error:
-                assert "subagent/" in str(error), error
-            else:
-                raise AssertionError("DSH admitted a competing child prompt during the tree commit")
+            # Windows publishes synchronously; its event loop cannot admit
+            # another RPC inside the native transaction.
+            if os.name != "nt":
+                try:
+                    host.remote("subagents/prompt", {"request": {"childSessionId": child, "delivery": "queue",
+                                "requestId": str(uuid.uuid4()), "content": [{"type": "text", "text": competing}]}})
+                except RuntimeError as error:
+                    assert "subagent/" in str(error), error
+                else:
+                    raise AssertionError("DSH admitted a competing child prompt during the tree commit")
         finally:
-            os.kill(pid, signal.SIGKILL)
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/F", "/PID", str(pid)], check=True, stdout=subprocess.DEVNULL)
+            else:
+                os.kill(pid, signal.SIGKILL)
         try:
             operation.result()
         except (http.client.RemoteDisconnected, ConnectionResetError, urllib.error.URLError, socket.timeout):

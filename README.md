@@ -55,4 +55,4 @@ https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/latest/download/ds
 
 ## 兼容与边界
 
-最新版支持 DSH `0.2.2-rc.2` 至 `0.2.2-rc.5`，可在 macOS 和 Linux 上使用。原生 Windows 暂不支持。
+v0.7.0 支持 DSH `0.2.2-rc.2` 至 `0.2.2-rc.5`，可在 macOS、Linux 和 Windows x64 上使用。Windows 上的聊天记录须存放在本地 NTFS 磁盘。同时回溯主聊天和子助手时，该磁盘还须支持 NTFS 事务。
