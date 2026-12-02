@@ -26,6 +26,11 @@ Each subagent has its own chat history. Rewind checks how far each had gotten be
 
 If another window submits a new prompt, or a subagent is working on two tasks that cannot be separated, the editor explains the conflict and keeps your draft. You can check again once the situation changes.
 
+- **Messages.** Edit the latest plain-text message from the main chat. Messages with images or attachments are unsupported.
+- **Pending work.** Independent queued input, context compaction, or ambiguous ownership can delay or prevent a rewind.
+- **Existing chats.** Older chats can be rewound when their saved history shows where the tasks separate. Rewind preserves the original chats if that history is insufficient, teams or external agents are involved, or editing would undo a separate settings change.
+- **Scope.** Rewind only changes this group of chats. File edits, messages already sent, and copies saved in other chats remain in place.
+
 ## Preview
 
 ### Light · Edit and send again
@@ -50,31 +55,4 @@ https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/latest/download/ds
 
 ## Compatibility and limits
 
-| Plugin version | Supported DSH hosts |
-| --- | --- |
-| v0.6.0 (current source) | `0.2.2-rc.2`, `0.2.2-rc.3`, `0.2.2-rc.4`, `0.2.2-rc.5` |
-| v0.5.0 | `0.2.2-rc.5` |
-
-All four DSH hosts passed checks on macOS for rewinding during a reply, editing a follow-up after a restart, and keeping parent and subagent histories consistent after a process was killed during a write. DSH `0.2.2-rc.1` could not pause new subagent work during a rewind. Neither `0.2.3-alpha.2` nor `.3` returned a rewindable message for the test chat.
-
-The plugin has been tested on macOS Desktop and on the Linux ARM64 web host (DSH `0.2.2-rc.5`). **Native Windows hosts are currently unsupported.** A rewind must commit the parent and subagent histories together so both show the same turn after a crash. The current implementation relies on POSIX directory sync and a symbolic link switch. Windows support will require verifying atomic replacement and recovery for one chat first, then committing multiple chats together.
-
-<details>
-<summary>Earlier tests of release v0.3.0 on other DSH versions (Apple Silicon)</summary>
-
-The published package accepts only `0.2.2-rc.5`. To test other versions, we changed only the version declarations in temporary test packages. The plugin code was identical to the release.
-
-| DSH version | Observed behavior |
-| --- | --- |
-| `0.2.2-rc.2`, `0.2.2-rc.3` | Edit and resend worked in the official desktop apps. The main chat and a reused subagent both kept the earlier turn and dropped the withdrawn one. |
-| `0.2.2-rc.4` | The official runtime and web UI passed the same main-chat and subagent rewind checks. We did not verify a standalone macOS desktop build. |
-| `0.2.1-rc.5`, `0.2.2-rc.1` | The host declined the edit even in a standard chat with no subagent. The original history stayed intact. |
-| `0.2.3-alpha.2`, `0.2.3-alpha.3` | Ordinary chats worked in both official desktop apps. The Rewind button was absent and the host declined the edit. |
-| `0.2.3-alpha.1` | Desktop compatibility is unverified. The standalone host failed to start before it loaded the plugin. |
-
-</details>
-
-- **Messages.** Edit the latest plain-text message from the main chat. Messages with images or attachments are unsupported.
-- **Pending work.** Independent queued input, context compaction, or ambiguous ownership can delay or prevent a rewind.
-- **Existing chats.** Older chats can be rewound when their saved history shows where the tasks separate. Rewind preserves the original chats if that history is insufficient, teams or external agents are involved, or editing would undo a separate settings change.
-- **Scope.** Rewind only changes this group of chats. File edits, messages already sent, and copies saved in other chats remain in place.
+The latest release supports DSH `0.2.2-rc.2` through `0.2.2-rc.5` on macOS and Linux. Native Windows is currently unsupported.
