@@ -10,6 +10,7 @@ import tempfile
 import urllib.request
 
 steer = runpy.run_path(str(Path(__file__).with_name("stock-steer-rewind-test.py")))
+delegation = runpy.run_path(str(Path(__file__).with_name("stock-child-rewind-test.py")))
 helpers = steer["helpers"]
 PACKAGE = helpers["PACKAGE"]
 ARCHIVE = PACKAGE + "-0.6.0.tgz"
@@ -54,6 +55,51 @@ const lastError = kernel.func('__stdcall', 'GetLastError', 'uint', [])
     ])
 
 
+def check_tree_refusal(host, model, reused):
+    """A rejected multi-log edit must survive a restart without changing either history."""
+    with host.run():
+        parent = host.create()
+        if reused:
+            first_task, first_report = model.add("first-task")
+            first_prompt = delegation["spawn"](model, first_task)
+            host.send(parent, first_prompt)
+            host.finished(parent, first_report)
+            original_worker = delegation["worker_id"](model, parent, first_task)
+        task, report = model.add("last-task")
+        send_task = delegation["tell"] if reused else delegation["spawn"]
+        prompt = send_task(model, task)
+        host.send(parent, prompt)
+        host.finished(parent, report)
+        worker = delegation["worker_id"](model, parent, task)
+        if reused:
+            assert worker == original_worker
+
+        def histories():
+            return host.events(parent), delegation["child_events"](host, parent, worker)
+
+        corrected, _ = model.add("declined-correction")
+        request = delegation["stock"]["edit_request"](host, parent, corrected)
+        preview = host.post("rewind/begin", request)
+        actions = {item["id"]: item["action"] for item in preview["impact"]}
+        assert actions == {worker: "rewind" if reused else "remove"}, preview
+        before = histories()
+        assert helpers["contains"](before[0], prompt) and helpers["contains"](before[1], report)
+        try:
+            host.post("rewind/commit", {**request, "impactRevision": preview["impactRevision"]})
+        except RuntimeError as error:
+            assert "HTTP 409" in str(error) and "Single-chat experiment only." in str(error), error
+        else:
+            raise AssertionError("Single-chat prototype accepted a multi-log change")
+        assert histories() == before, "A refused edit changed the visible history"
+
+    with host.run():
+        assert histories() == before, "A refused edit changed the persisted history"
+        assert not any(helpers["contains"](call, corrected) for _, call in model.calls)
+    assert not model.errors, model.errors
+    print("PASS refused edit preserved parent and", "reused" if reused else "new",
+          "subagent immediately and after restart", flush=True)
+
+
 def run():
     if sys.platform != "win32":
         raise SystemExit("This experiment requires native Windows.")
@@ -87,6 +133,14 @@ def run():
             profile = root / ("running" if running else "cold")
             profile.mkdir()
             steer["exercise"](profile, running, prepare=lambda host: trial_copy(host, archive, koffi))
+        for reused in (False, True):
+            profile = root / ("reused-child" if reused else "new-child")
+            profile.mkdir()
+            model = helpers["Model"]()
+            with model.serve() as url:
+                host = helpers["Harness"](profile, url)
+                trial_copy(host, archive, koffi)
+                check_tree_refusal(host, model, reused)
 
 
 if __name__ == "__main__":

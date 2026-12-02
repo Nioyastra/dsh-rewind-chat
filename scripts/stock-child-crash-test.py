@@ -16,6 +16,7 @@ import uuid
 cases = runpy.run_path(str(Path(__file__).with_name("stock-child-rewind-test.py")))
 stock, harness = cases["stock"], cases["helpers"]
 search = cases["search"]
+child_events = cases["child_events"]
 contains, wait = stock["contains"], stock["wait"]
 
 
@@ -38,12 +39,6 @@ def stop_at_pointer(plugin, marker, before):
     temporary = helper.with_suffix(".test-stage")
     temporary.write_text(replacement)
     os.replace(temporary, helper)
-
-
-def child_events(host, parent, child):
-    page = host.rpc("events", {"address": {"kind": "subagent", "mode": "continuable",
-                    "childSessionId": child, "parentSessionId": parent}, "maxMessages": 100})
-    return [row["event"] for row in page["records"] if row["type"] == "event"]
 
 
 def kill_commit(host, params, marker, child, competing):

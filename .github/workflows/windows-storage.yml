@@ -14,8 +14,15 @@ jobs:
       - run: python scripts/windows-storage-probe.py
 
   dsh-host:
+    name: DSH ${{ matrix.dsh }} on Windows
     runs-on: windows-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        dsh: ['0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5']
+    env:
+      DSH_VERSION: ${{ matrix.dsh }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,9 +31,17 @@ jobs:
       - name: Install the official DSH web host
         run: |
           $tools = Join-Path $env:RUNNER_TEMP 'rewind-host-tools'
-          npm install --prefix $tools --no-audit --no-fund @deepseek-ai/dsh@0.2.2-rc.5 pnpm@10
+          npm install --prefix $tools --no-audit --no-fund "@deepseek-ai/dsh@$env:DSH_VERSION" pnpm@10
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "$tools/node_modules/.bin" >> $env:GITHUB_PATH
           "DSH_TEST_TOOLS=$tools" >> $env:GITHUB_ENV
-      - name: Check installation, real chat, and single-session rewind
-        run: python -B scripts/windows-host-test.py
+      - name: Check installation, single-session rewind, and preservation of related chats
+        run: |
+          $actual = dsh --version
+          if ($LASTEXITCODE -ne 0 -or $actual -ne $env:DSH_VERSION) { throw "Expected DSH $env:DSH_VERSION, got '$actual'" }
+          python -B scripts/windows-host-test.py
+      - name: Clean up the test installation
+        if: always()
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'rewind-host-tools'
+          if (Test-Path -LiteralPath $tools) { Remove-Item -LiteralPath $tools -Recurse -Force -ErrorAction Stop }

@@ -16,6 +16,12 @@ def worker_id(model, parent, task):
                               and contains(req["messages"][-1], task)), None), "worker accepted its task")
 
 
+def child_events(host, parent, child):
+    page = host.rpc("events", {"address": {"kind": "subagent", "mode": "continuable",
+                    "childSessionId": child, "parentSessionId": parent}, "maxMessages": 100})
+    return [row["event"] for row in page["records"] if row["type"] == "event"]
+
+
 def search(host, text):
     return {item["sessionId"] for item in host.rpc("search", {"query": text})["items"]}
 
