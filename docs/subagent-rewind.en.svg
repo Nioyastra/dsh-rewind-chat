@@ -1015,12 +1015,12 @@ opened. The complete license is preserved in
           <text x="472" y="139.4" class="t-muted" font-size="7.3" text-anchor="middle">The edit is declined</text>
         </g>
 
-        <g id="node-born" data-node-id="born" data-node-label="New agent and its helpers" tabindex="0" role="button" aria-label="Focus New agent and its helpers, Remove their Shanghai chats, Apply together" aria-pressed="false" data-node-kind="database" data-node-sublabel="Remove their Shanghai chats" data-node-context="Apply together">
-          <title>New agent and its helpers · Remove their Shanghai chats · Apply together</title>
+        <g id="node-born" data-node-id="born" data-node-label="New subagent and its tree" tabindex="0" role="button" aria-label="Focus New subagent and its tree, Remove their Shanghai chats, Apply together" aria-pressed="false" data-node-kind="database" data-node-sublabel="Remove their Shanghai chats" data-node-context="Apply together">
+          <title>New subagent and its tree · Remove their Shanghai chats · Apply together</title>
           <rect x="48" y="217" width="164" height="52" rx="8" class="c-mask"/>
           <rect x="48" y="217" width="164" height="52" rx="8" class="c-database" data-animate="node" style="--step: 7; --flow-node-name: archify-relay-node-4;" stroke-width="1.5"/>
 
-          <text data-node-label="" x="130" y="248.4" class="t-primary" font-size="10.4" font-weight="600" text-anchor="middle">New agent and its helpers</text>
+          <text data-node-label="" x="130" y="248.4" class="t-primary" font-size="10.4" font-weight="600" text-anchor="middle">New subagent and its tree</text>
           <text x="130" y="260.6" class="t-muted" font-size="8" text-anchor="middle">Remove their Shanghai chats</text>
         </g>
 

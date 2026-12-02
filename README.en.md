@@ -2,7 +2,27 @@
 
 [简体中文](README.md) · English · [DSH Plugin Market project](https://github.com/dsh-market/dsh-market)
 
-Edit your last message and get a fresh answer in the same DeepSeek Harness chat. Earlier messages and the chat link stay intact.
+**Correct your last instruction while the reply is still running, and rewind the subagents that worked on it.** A reused subagent keeps its earlier work. A subagent created for the withdrawn task can be removed together with its descendants.
+
+## Does my subagent forget the message too?
+
+Say you ask a subagent for the weather in Hangzhou. After it answers, you ask about Shanghai. While it is working, you change “Shanghai” to “Suzhou” and send again.
+
+- **Same subagent.** It still remembers Hangzhou. The Shanghai request and any partial answer are removed from both your chat and the subagent’s chat.
+- **A new subagent just for Shanghai.** Its whole chat is removed, along with the chats of any subagents it created for that task.
+- **Overlapping tasks.** If the Shanghai request reached the subagent while it was still checking Hangzhou and the two jobs can’t be separated, Rewind keeps the original chats and declines the edit.
+
+Each subagent has its own chat history. Rewind checks how far each had gotten before your message, then updates the main chat and all affected subagent chats together.
+
+<img src="docs/subagent-rewind.en.svg" width="760" alt="Rewind checks each subagent. If the tasks can be separated, it updates the main and child chats together. Otherwise it keeps all original chats.">
+
+## Rewinding a running task
+
+1. Click <img src="docs/rewind.svg" width="16" height="16" align="absmiddle" alt="Rewind"> next to **Copy** under your latest plain-text message in the main chat. The editor opens with your original text. You can type while Rewind asks the main agent and the subagents working on that task to stop.
+2. The editor shows which subagent histories will be kept, shortened, or removed. Choose **Send again** once. If an agent is still stopping, Rewind waits, checks the histories again, and submits the correction in the same chat.
+3. **Press Esc if you change your mind.** If Rewind interrupted the task, it discards your draft and runs the original prompt again. If the task had already finished or you had already stopped all the affected work yourself, Esc just closes the editor. Running the prompt again may repeat tool calls. Existing file edits and messages already sent to external services remain in effect.
+
+If another window submits a new prompt, or a subagent is working on two tasks that cannot be separated, the editor explains the conflict and keeps your draft. You can check again once the situation changes.
 
 ## Preview
 
@@ -14,42 +34,24 @@ Edit your last message and get a fresh answer in the same DeepSeek Harness chat.
 
 [Light preview](docs/preview-light.en.webp) · [Dark preview](docs/preview-dark.en.webp)
 
-## Why use it?
-
-A follow-up like “I meant Suzhou” leaves the wrong city and its answer in the chat. Rewind lets you fix the original message so the next turn starts with the correction. It works just as well for a mistyped filename or a requirement.
-
 ## Installation
 
-**From the plugin market.** In DSH’s plugin market, search for **chat rewind** or **edit message** and install [Yestardays/dsh-plugin-chat-rewind](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/). If it hasn’t appeared in your results yet, use the release package below.
+**Install the released version.** In DSH’s plugin market, search for **chat rewind** or **edit message** and install [Yestardays/dsh-plugin-chat-rewind](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/). If the market lists an older version, use the package URL below to install v0.4.0 directly.
 
 **From the release package.** In the DSH sidebar, open **Plugins → Add plugin**. Paste the URL below into **Package name or address**, then follow the prompts to install and enable it.
 
 ```text
-https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/download/v0.3.0/dsh-plugin-chat-rewind-0.3.0.tgz
+https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/download/v0.4.0/dsh-plugin-chat-rewind-0.4.0.tgz
 ```
 
-## Usage
-
-Once the reply finishes, click <img src="docs/rewind.svg" width="16" height="16" align="absmiddle" alt="Rewind"> next to **Copy** under your last message. Edit the text and choose **Send again**. Press **Esc** to cancel.
-
-## Does my subagent forget the message too?
-
-Say you ask a subagent for the weather in Hangzhou. After it answers, you ask about Shanghai. Then you change “Shanghai” to “Suzhou” and send again.
-
-- **Same subagent.** It still remembers Hangzhou. The Shanghai request and answer are removed from both your chat and the subagent’s chat.
-- **A new subagent just for Shanghai.** Its whole chat is removed, along with the chats of any helpers it created for that task.
-- **Overlapping tasks.** If the Shanghai request reached the subagent while it was still checking Hangzhou and the two jobs can’t be separated, Rewind keeps the original chats and declines the edit.
-
-Each subagent has its own chat history. Rewind checks how far each had gotten before your message, then updates the main chat and all affected subagent chats together.
-
-<img src="docs/subagent-rewind.en.svg" width="760" alt="Rewind checks each subagent. If the tasks can be separated, it updates the main and child chats together. Otherwise it keeps all original chats.">
+**Try the current source.** Run `npm pack` in the repository root and enter the absolute path of the resulting `.tgz` in DSH’s **Add plugin** dialog.
 
 ## Compatibility and limits
 
-**Release `v0.3.0` supports DSH Desktop `0.2.2-rc.5` on macOS.** The market checks compatibility against the published package’s version declaration.
+**Rewinding a running task has been verified on DSH Desktop `0.2.2-rc.5` on macOS.** The market checks compatibility against the published package’s version declaration.
 
 <details>
-<summary>Tests on other versions (Apple Silicon)</summary>
+<summary>Earlier tests of release v0.3.0 on other DSH versions (Apple Silicon)</summary>
 
 The published package accepts only `0.2.2-rc.5`. To test other versions, we changed only the version declarations in temporary test packages. The plugin code was identical to the release.
 
@@ -64,6 +66,6 @@ The published package accepts only `0.2.2-rc.5`. To test other versions, we chan
 </details>
 
 - **Messages.** Edit the latest plain-text message from the main chat. Messages with images or attachments are unsupported.
-- **Timing.** Wait for the main chat and its subagents to finish, the message queue to clear, and any context compaction to complete.
+- **Pending work.** Independent queued input, context compaction, or ambiguous ownership can delay or prevent a rewind.
 - **Existing chats.** Older chats can be rewound when their saved history shows where the tasks separate. Rewind preserves the original chats if that history is insufficient, teams or external agents are involved, or editing would undo a separate settings change.
 - **Scope.** Rewind only changes this group of chats. File edits, messages already sent, and copies saved in other chats remain in place.

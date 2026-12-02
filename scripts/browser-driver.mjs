@@ -40,6 +40,7 @@ try {
   await page.route('**/api/rewind/latest', route => route.fulfill({ json: { supported: false, point: null } }))
   await page.goto(entry)
   await page.getByRole('button', { name: 'Continue', exact: true }).click({ timeout: 2000 }).catch(() => {})
+  await page.locator('[data-row-key^="workspace:"]').first().waitFor()
   for (const group of await page.locator('[data-row-key^="workspace:"][aria-expanded="false"]').all()) {
     if (await row(source).isVisible()) break
     await group.click()
@@ -51,6 +52,8 @@ try {
   await page.unroute('**/api/rewind/latest')
   let mismatch = false
   let blocked = false
+  let mixed = false
+  const blockedChild = { id: 'child-fixture', name: 'planner/worker' }
   let failRefresh = false
   await page.route('**/api/rewind/latest', async route => {
     const { sessionId } = route.request().postDataJSON()
@@ -59,6 +62,7 @@ try {
     const point = await latest(sessionId)
     if (mismatch && sessionId === source) point.turnId = 'different-occurrence-with-identical-text'
     if (blocked && sessionId === source) Object.assign(point, { editable: false, reasonCode: 'stock-child-history' })
+    if (mixed && sessionId === source) Object.assign(point, { canDraft: true, canInterrupt: false, blockedChild })
     await route.fulfill({ json: { supported: true, point } })
   })
   const replacement = 'Revised prompt\nwith a second line'
@@ -81,7 +85,8 @@ try {
   await form.waitFor({ state: 'hidden' })
   await page.waitForFunction(() => document.activeElement?.classList.contains('chat-rewind-action'))
   await action.click()
-  await field.fill('Private edit for the active session')
+  const privateDraft = 'Private edit for the active session'
+  await field.fill(privateDraft)
   mismatch = true
   const mismatchedLookup = page.waitForResponse(r => r.url().endsWith('/api/rewind/latest') &&
     r.request().postDataJSON().sessionId === source)
@@ -175,11 +180,11 @@ try {
 
   await row(active).click()
   await action.click()
-  assert.equal(await field.inputValue(), held)
+  assert.equal(await field.inputValue(), privateDraft)
   const queued = 'Queued while the inline editor is open'
   await rpc('session/prompt', { sessionId: active, requestId: randomUUID(), mode: 'queue', content: [{ type: 'text', text: queued }] })
   await form.getByText('Your latest message changed.', { exact: false }).waitFor()
-  assert.equal(await field.inputValue(), held)
+  assert.equal(await field.inputValue(), privateDraft)
   assert.ok(await submit.isDisabled())
   await form.getByRole('button', { name: 'Cancel' }).click()
   await form.waitFor({ state: 'hidden' })
@@ -197,6 +202,29 @@ try {
   await action.click({ force: true })
   assert.equal(await form.count(), 0)
   assert.equal(commits.length, 4, 'An ineligible user bubble cannot open or commit a rewind')
+  mixed = true
+  const begin = Promise.withResolvers()
+  const releaseBegin = Promise.withResolvers()
+  await page.route('**/api/rewind/begin', async route => {
+    begin.resolve()
+    await releaseBegin.promise
+    await route.fulfill({ status: 409, json: { code: 'stock-child-history', blockedChild } })
+  })
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await page.waitForFunction(() => document.querySelector('.chat-rewind-action')?.getAttribute('aria-description')?.includes('planner/worker'))
+  await action.click()
+  await begin.promise
+  assert.equal(await field.inputValue(), original)
+  assert.ok(await field.evaluate(el => el === document.activeElement))
+  await field.fill('Private mixed-work draft')
+  assert.ok(await submit.isDisabled())
+  releaseBegin.resolve()
+  await form.getByRole('alert').filter({ hasText: blockedChild.name }).waitFor()
+  assert.equal(await field.inputValue(), 'Private mixed-work draft')
+  await field.press('Escape')
+  await form.waitFor({ state: 'hidden' })
+  assert.equal(commits.length, 4, 'Closing the mixed-work draft did not restart the original message')
+  console.log('PASS mixed-work draft opens immediately, names the blocking subagent, and never submits on refusal')
   assert.deepEqual(errors, [])
   console.log('PASS latest user bubble, queued target without a durable user bubble, and stale open editor in the live native projection')
 } finally {

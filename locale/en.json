@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Chat Rewind",
-    "description": "Edit your most recent text message in the same conversation."
+    "description": "Correct your latest text message in the same chat, stop the current reply, and rewind the affected subagent conversations."
   }
 }

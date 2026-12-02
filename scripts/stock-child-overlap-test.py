@@ -40,7 +40,14 @@ def overlap(host, model):
                     and not contains(log, a_report))
         wait(admitted_during_a, "B admitted while A model result was still held")
         point = host.post("rewind/latest", {"sessionId": root})["point"]
-        assert not point["editable"], point
+        assert not point["editable"] and not point["canInterrupt"] and point["canDraft"], point
+        try:
+            host.post("rewind/begin", {"sessionId": root, "turnId": point["turnId"],
+                      "revision": point["revision"], "requestId": str(uuid.uuid4())})
+        except RuntimeError as error:
+            assert "HTTP 409" in str(error) and '"interrupted":true' not in str(error), str(error)
+        else:
+            raise AssertionError("A mixed child activation was accepted for interruption")
     finally:
         model.gates[a_task].set()
     wait(lambda: completed(events(host, root, child), b_report), "A and B finished in child")

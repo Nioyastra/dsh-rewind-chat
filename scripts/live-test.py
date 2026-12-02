@@ -94,6 +94,9 @@ class Model:
                 return result
         return "Acknowledged."
 
+    def respond(self, body, connection, session_id):
+        return self.answer(body)
+
     @contextlib.contextmanager
     def serve(self):
         model = self
@@ -119,8 +122,12 @@ class Model:
                         self.wfile.write(body)
                         return
                     data = json.loads(raw)
-                    model.calls.append((self.headers["x-deepseek-harness-session-id"], data))
-                    payload = frames(data["model"], model.answer(data))
+                    session_id = self.headers["x-deepseek-harness-session-id"]
+                    model.calls.append((session_id, data))
+                    reply = model.respond(data, self.connection, session_id)
+                    if reply is None:  # The test provider observed the client abort this request.
+                        return
+                    payload = frames(data["model"], reply)
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream")
                     self.send_header("Content-Length", str(len(payload)))
@@ -253,14 +260,14 @@ class Harness:
         self.rpc("prompt", {"sessionId": sid, "requestId": str(uuid.uuid4()), "mode": "queue",
                             "content": [{"type": "text", "text": text}]})
 
-    def events(self, sid):
-        page = self.rpc("events", {"address": {"kind": "session", "sessionId": sid}, "maxMessages": 100})
+    def events(self, sid, *, max_messages=100):
+        page = self.rpc("events", {"address": {"kind": "session", "sessionId": sid}, "maxMessages": max_messages})
         return [row["event"] for row in page["records"] if row["type"] == "event"]
 
-    def finished(self, sid, prompt):
+    def finished(self, sid, prompt, *, max_messages=100):
         def completed():
             turn_started = False
-            for event in self.events(sid):
+            for event in self.events(sid, max_messages=max_messages):
                 if event["type"] == "user/message" and contains(event["data"], prompt):
                     turn_started = True
                 if turn_started and event["type"] == "turn/end":
