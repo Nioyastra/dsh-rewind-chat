@@ -55,4 +55,4 @@ https://github.com/Nioyastra/dsh-rewind-chat/releases/latest/download/dsh-rewind
 
 ## 兼容与边界
 
-v0.8.1 支持 DSH `0.2.2-rc.2` 至 `0.2.2-rc.5`，可在 macOS、Linux 和 Windows x64 上使用。Windows 上的聊天记录须存放在本地 NTFS 磁盘。同时回溯主聊天和子助手时，该磁盘还须支持 NTFS 事务。
+v0.8.2 支持 DSH `0.2.2-rc.2` 至 `0.2.2-rc.5`，可在 macOS、Linux 和 Windows x64 上使用。Windows 上的聊天记录须存放在本地 NTFS 磁盘。同时回溯主聊天和子助手时，该磁盘还须支持 NTFS 事务。

@@ -55,4 +55,4 @@ You can track the marketplace listing in the [catalog pull request](https://gith
 
 ## Compatibility and limits
 
-v0.8.1 supports DSH `0.2.2-rc.2` through `0.2.2-rc.5` on macOS, Linux and Windows x64. On Windows, store DSH chats on a local NTFS drive. Rewinding the main chat and its subagents together also requires NTFS transaction support on that drive.
+v0.8.2 supports DSH `0.2.2-rc.2` through `0.2.2-rc.5` on macOS, Linux and Windows x64. On Windows, store DSH chats on a local NTFS drive. Rewinding the main chat and its subagents together also requires NTFS transaction support on that drive.
