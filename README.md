@@ -43,13 +43,13 @@
 
 ## 安装
 
-在 DSH 的「插件市场」搜索 `dsh-rewind-chat`，选择作者 **Yestardays** 的条目并安装。[查看市场条目](https://awesome-dsh-plugin.com/p/Yestardays/dsh-rewind-chat/)
-
-也可以在侧栏打开「插件」→「添加插件」，在「包名或地址」中输入 `dsh-rewind-chat`，按提示安装并启用。填入包名或下方 GitHub 地址，都能安装同一份最新正式版。
+在 DSH 侧栏打开「插件」→「添加插件」，在「包名或地址」中输入 `dsh-rewind-chat`，按提示安装并启用。也可以填入下方的 GitHub 地址安装最新正式版。
 
 ```text
-https://github.com/Yestardays/dsh-rewind-chat/releases/latest/download/dsh-rewind-chat.tgz
+https://github.com/Nioyastra/dsh-rewind-chat/releases/latest/download/dsh-rewind-chat.tgz
 ```
+
+插件市场条目的更新进度见[收录请求](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20711)。
 
 **试用当前源码。** 在仓库根目录运行 `npm pack`，在 DSH 的「添加插件」中填入生成的 `.tgz` 文件的绝对路径。
 

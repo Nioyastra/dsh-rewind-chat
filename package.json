@@ -3,13 +3,13 @@
   "version": "0.8.1",
   "description": "Edit the latest DSH message and rewind its subagent history on macOS, Linux and Windows (local NTFS).",
   "license": "MIT",
-  "author": "Yestardays",
+  "author": "Nioyastra",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Yestardays/dsh-rewind-chat.git"
+    "url": "git+https://github.com/Nioyastra/dsh-rewind-chat.git"
   },
-  "homepage": "https://github.com/Yestardays/dsh-rewind-chat#readme",
-  "bugs": "https://github.com/Yestardays/dsh-rewind-chat/issues",
+  "homepage": "https://github.com/Nioyastra/dsh-rewind-chat#readme",
+  "bugs": "https://github.com/Nioyastra/dsh-rewind-chat/issues",
   "keywords": [
     "deepseek-harness",
     "dsh-plugin",
