@@ -1,15 +1,18 @@
 """Kill isolated rc.5 at tree publication, uninstall offline, read all logs with stock DSH."""
 from base64 import urlsafe_b64encode
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import http.client
 import json
 import os
 from pathlib import Path
 import runpy
+import shutil
 import signal
 import socket
 import subprocess
 import tempfile
+import time
 import urllib.error
 import uuid
 
@@ -18,6 +21,24 @@ stock, harness = cases["stock"], cases["helpers"]
 search = cases["search"]
 child_events = cases["child_events"]
 contains, wait = stock["contains"], stock["wait"]
+
+
+@contextmanager
+def crash_profile():
+    folder = Path(tempfile.mkdtemp(prefix="dsh-tree-crash-"))
+    try:
+        yield folder
+    finally:
+        # Windows can keep the native addon mapped briefly after taskkill returns.
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                shutil.rmtree(folder)
+                break
+            except PermissionError as error:
+                if getattr(error, "winerror", None) not in (5, 32, 33) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.2)
 
 
 def stop_at_pointer(plugin, marker, before):
@@ -64,7 +85,7 @@ def kill_commit(host, params, marker, child, competing):
                     raise AssertionError("DSH admitted a competing child prompt during the tree commit")
         finally:
             if os.name == "nt":
-                subprocess.run(["taskkill", "/F", "/PID", str(pid)], check=True, stdout=subprocess.DEVNULL)
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], check=True, stdout=subprocess.DEVNULL)
             else:
                 os.kill(pid, signal.SIGKILL)
         try:
@@ -77,8 +98,7 @@ def kill_commit(host, params, marker, child, competing):
 
 def check_case(before, reused):
     model = harness["Model"]()
-    with tempfile.TemporaryDirectory(prefix="dsh-tree-crash-") as directory, model.serve() as url:
-        folder = Path(directory)
+    with crash_profile() as folder, model.serve() as url:
         host = harness["Harness"](folder, url)
         host.prepare()
         with host.overlay.open("a") as overlay:
