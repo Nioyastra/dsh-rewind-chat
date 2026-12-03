@@ -51,10 +51,8 @@ You can also open **Plugins → Add plugin** in the sidebar. Enter `dsh-rewind-c
 https://github.com/Yestardays/dsh-rewind-chat/releases/latest/download/dsh-rewind-chat.tgz
 ```
 
-**Upgrading from the old package.** Let any rewind finish, then remove `dsh-plugin-chat-rewind` under **Plugins** in the same DSH profile. Install `dsh-rewind-chat` and restart DSH. Your conversations and subagent histories carry over.
-
 **Try the current source.** Run `npm pack` in the repository root and enter the absolute path of the resulting `.tgz` in DSH’s **Add plugin** dialog.
 
 ## Compatibility and limits
 
-v0.8.0 supports DSH `0.2.2-rc.2` through `0.2.2-rc.5` on macOS, Linux and Windows x64. On Windows, store DSH chats on a local NTFS drive. Rewinding the main chat and its subagents together also requires NTFS transaction support on that drive.
+v0.8.1 supports DSH `0.2.2-rc.2` through `0.2.2-rc.5` on macOS, Linux and Windows x64. On Windows, store DSH chats on a local NTFS drive. Rewinding the main chat and its subagents together also requires NTFS transaction support on that drive.

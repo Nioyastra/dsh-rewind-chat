@@ -1,6 +1,6 @@
 {
   "name": "dsh-rewind-chat",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Edit the latest DSH message and rewind its subagent history on macOS, Linux and Windows (local NTFS).",
   "license": "MIT",
   "author": "Yestardays",

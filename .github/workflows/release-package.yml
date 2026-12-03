@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Published release tag (e.g. v0.5.0)
+        description: Published release tag (e.g. v0.8.0)
         required: true
         type: string
 
@@ -15,6 +15,7 @@ permissions: {}
 env:
   TAG: ${{ github.event.release.tag_name || inputs.tag }}
   GH_REPO: ${{ github.repository }}
+  PLUGIN_NAME: dsh-rewind-chat
 
 concurrency:
   group: marketplace-package-${{ github.event.release.tag_name || inputs.tag }}
@@ -27,7 +28,6 @@ jobs:
     permissions:
       contents: write
     outputs:
-      name: ${{ steps.asset.outputs.name }}
       integrity: ${{ steps.asset.outputs.integrity }}
     steps:
       - uses: actions/checkout@v4
@@ -45,15 +45,11 @@ jobs:
           set -euo pipefail
           release=$(gh release view "$TAG" --json isDraft,isPrerelease,assets)
           jq -e '(.isDraft or .isPrerelease) | not' <<< "$release" >/dev/null
-          name=$(node -p "require('./package.json').name")
+          test "$(node -p "require('./package.json').name")" = "$PLUGIN_NAME"
           version=$(node -p "require('./package.json').version")
           test "$TAG" = "v$version"
-          case "$name" in
-            dsh-rewind-chat) stable_assets=("$name.tgz" "dsh-plugin-chat-rewind.tgz") ;;
-            dsh-plugin-chat-rewind) stable_assets=("$name.tgz") ;;
-            *) echo "Unexpected package name: $name" >&2; exit 1 ;;
-          esac
-          versioned="$name-$version.tgz"
+          versioned="$PLUGIN_NAME-$version.tgz"
+          stable="$PLUGIN_NAME.tgz"
           uploads=()
           if jq -e --arg file "$versioned" '.assets | any(.name == $file)' <<< "$release" >/dev/null; then
             gh release download "$TAG" --pattern "$versioned" --dir "$RUNNER_TEMP"
@@ -62,26 +58,22 @@ jobs:
             uploads+=("$RUNNER_TEMP/$versioned")
           fi
           tar -xOzf "$RUNNER_TEMP/$versioned" package/package.json |
-            jq -e --arg name "$name" --arg version "$version" '.name == $name and .version == $version' >/dev/null
-          for stable in "${stable_assets[@]}"; do
-            if jq -e --arg file "$stable" '.assets | any(.name == $file)' <<< "$release" >/dev/null; then
-              gh release download "$TAG" --pattern "$stable" --dir "$RUNNER_TEMP"
-              cmp "$RUNNER_TEMP/$versioned" "$RUNNER_TEMP/$stable"
-            else
-              cp "$RUNNER_TEMP/$versioned" "$RUNNER_TEMP/$stable"
-              uploads+=("$RUNNER_TEMP/$stable")
-            fi
-          done
+            jq -e --arg name "$PLUGIN_NAME" --arg version "$version" '.name == $name and .version == $version' >/dev/null
+          if jq -e --arg file "$stable" '.assets | any(.name == $file)' <<< "$release" >/dev/null; then
+            gh release download "$TAG" --pattern "$stable" --dir "$RUNNER_TEMP"
+            cmp "$RUNNER_TEMP/$versioned" "$RUNNER_TEMP/$stable"
+          else
+            cp "$RUNNER_TEMP/$versioned" "$RUNNER_TEMP/$stable"
+            uploads+=("$RUNNER_TEMP/$stable")
+          fi
           if (( ${#uploads[@]} )); then
             gh release upload "$TAG" "${uploads[@]}"
           fi
           digest=$(openssl dgst -sha512 -binary "$RUNNER_TEMP/$versioned" | openssl base64 -A)
-          echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "integrity=sha512-$digest" >> "$GITHUB_OUTPUT"
 
   publish-npm:
     needs: package
-    if: ${{ needs.package.outputs.name == 'dsh-rewind-chat' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -96,7 +88,6 @@ jobs:
       - name: Publish the verified release tarball to npm
         env:
           GH_TOKEN: ${{ github.token }}
-          PLUGIN_NAME: ${{ needs.package.outputs.name }}
           EXPECTED_INTEGRITY: ${{ needs.package.outputs.integrity }}
         run: |
           set -euo pipefail

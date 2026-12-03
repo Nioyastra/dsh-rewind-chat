@@ -51,10 +51,8 @@
 https://github.com/Yestardays/dsh-rewind-chat/releases/latest/download/dsh-rewind-chat.tgz
 ```
 
-**从旧版升级。** 如果已安装 `dsh-plugin-chat-rewind`，先让正在进行的回溯完成，在同一个 DSH 配置的「插件」中卸载旧包，再安装 `dsh-rewind-chat` 并重启 DSH。原有聊天和子助手历史可以继续使用。
-
 **试用当前源码。** 在仓库根目录运行 `npm pack`，在 DSH 的「添加插件」中填入生成的 `.tgz` 文件的绝对路径。
 
 ## 兼容与边界
 
-v0.8.0 支持 DSH `0.2.2-rc.2` 至 `0.2.2-rc.5`，可在 macOS、Linux 和 Windows x64 上使用。Windows 上的聊天记录须存放在本地 NTFS 磁盘。同时回溯主聊天和子助手时，该磁盘还须支持 NTFS 事务。
+v0.8.1 支持 DSH `0.2.2-rc.2` 至 `0.2.2-rc.5`，可在 macOS、Linux 和 Windows x64 上使用。Windows 上的聊天记录须存放在本地 NTFS 磁盘。同时回溯主聊天和子助手时，该磁盘还须支持 NTFS 事务。

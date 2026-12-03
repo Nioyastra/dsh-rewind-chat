@@ -66,9 +66,6 @@ jobs:
           npm test
       - name: Edit a running follow-up and a cold conversation
         run: python -B scripts/stock-steer-rewind-test.py
-      - name: Migrate a v0.7.0 profile with an existing subagent
-        if: matrix.dsh == '0.2.2-rc.5'
-        run: python -B scripts/package-rename-test.py
       - name: Rewind new and reused subagents and preserve unaffected subagents
         run: python -B scripts/stock-child-rewind-test.py --tool subagent_fork
       - name: Recover a single chat after forced host termination
