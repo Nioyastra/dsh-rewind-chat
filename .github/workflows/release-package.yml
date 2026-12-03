@@ -10,8 +10,12 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: write
+permissions: {}
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  GH_REPO: ${{ github.repository }}
+  PLUGIN_NAME: dsh-plugin-chat-rewind
 
 concurrency:
   group: marketplace-package-${{ github.event.release.tag_name || inputs.tag }}
@@ -21,9 +25,10 @@ jobs:
   package:
     if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-latest
-    env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
-      GH_REPO: ${{ github.repository }}
+    permissions:
+      contents: write
+    outputs:
+      integrity: ${{ steps.asset.outputs.integrity }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,24 +38,24 @@ jobs:
         with:
           node-version: '24'
       - name: Prepare and upload the stable download
+        id: asset
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           release=$(gh release view "$TAG" --json isDraft,isPrerelease,assets)
           jq -e '(.isDraft or .isPrerelease) | not' <<< "$release" >/dev/null
-          name=dsh-plugin-chat-rewind
           version=$(node -p "require('./package.json').version")
           test "$TAG" = "v$version"
-          versioned="$name-$version.tgz"
-          stable="$name.tgz"
+          versioned="$PLUGIN_NAME-$version.tgz"
+          stable="$PLUGIN_NAME.tgz"
           if jq -e --arg file "$versioned" '.assets | any(.name == $file)' <<< "$release" >/dev/null; then
             gh release download "$TAG" --pattern "$versioned" --dir "$RUNNER_TEMP"
           else
             npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
           fi
           tar -xOzf "$RUNNER_TEMP/$versioned" package/package.json |
-            jq -e --arg name "$name" --arg version "$version" '.name == $name and .version == $version' >/dev/null
+            jq -e --arg name "$PLUGIN_NAME" --arg version "$version" '.name == $name and .version == $version' >/dev/null
           if jq -e --arg file "$stable" '.assets | any(.name == $file)' <<< "$release" >/dev/null; then
             gh release download "$TAG" --pattern "$stable" --dir "$RUNNER_TEMP"
             cmp "$RUNNER_TEMP/$versioned" "$RUNNER_TEMP/$stable"
@@ -58,3 +63,71 @@ jobs:
             cp "$RUNNER_TEMP/$versioned" "$RUNNER_TEMP/$stable"
             gh release upload "$TAG" "$RUNNER_TEMP/$stable"
           fi
+          digest=$(openssl dgst -sha512 -binary "$RUNNER_TEMP/$stable" | openssl base64 -A)
+          echo "integrity=sha512-$digest" >> "$GITHUB_OUTPUT"
+
+  publish-npm:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: marketplace-npm-latest
+      cancel-in-progress: false
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Publish the verified release tarball to npm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_INTEGRITY: ${{ needs.package.outputs.integrity }}
+        run: |
+          set -euo pipefail
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          if [[ "$TAG" != "$latest" ]]; then
+            echo "Skipping npm publication for $TAG. The latest release is $latest."
+            exit 0
+          fi
+
+          registry=https://registry.npmjs.org
+          version="${TAG#v}"
+          version_url="$registry/$PLUGIN_NAME/$version"
+          metadata="$RUNNER_TEMP/npm-version.json"
+          status=$(curl --silent --show-error --retry 3 --output "$metadata" --write-out '%{http_code}' "$version_url")
+          case "$status" in
+            200)
+              if ! jq -e --arg expected "$EXPECTED_INTEGRITY" '.dist.integrity == $expected' "$metadata" >/dev/null; then
+                echo "The published npm package for $TAG differs from the GitHub release." >&2
+                exit 1
+              fi
+              echo "$PLUGIN_NAME@$version already matches the GitHub release."
+              ;;
+            404)
+              gh release download "$TAG" --pattern "$PLUGIN_NAME.tgz" --dir "$RUNNER_TEMP"
+              archive="$RUNNER_TEMP/$PLUGIN_NAME.tgz"
+              digest=$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)
+              if [[ "sha512-$digest" != "$EXPECTED_INTEGRITY" ]]; then
+                echo "The release asset changed after verification." >&2
+                exit 1
+              fi
+              npm publish "$archive" --access public --ignore-scripts --registry="$registry/"
+              ;;
+            *)
+              echo "npm registry returned HTTP $status for $version_url" >&2
+              exit 1
+              ;;
+          esac
+
+          for attempt in {1..6}; do
+            if curl --fail --silent --show-error "$registry/$PLUGIN_NAME/latest" --output "$metadata" &&
+              jq -e --arg version "$version" --arg expected "$EXPECTED_INTEGRITY" \
+                '.version == $version and .dist.integrity == $expected' "$metadata" >/dev/null; then
+              echo "$PLUGIN_NAME@$version is available as npm latest."
+              exit 0
+            fi
+            if [[ "$attempt" -lt 6 ]]; then sleep 5; fi
+          done
+          echo "npm latest does not yet match the version and integrity of $TAG." >&2
+          exit 1
