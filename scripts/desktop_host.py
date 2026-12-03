@@ -15,7 +15,7 @@ def desktop(host, *, install_from_ui=False):
     manifest = desktop_profile / "package.json"
     (root / "data/cordis.patch.yml").write_text(host.overlay.read_text())
     if install_from_ui:
-        name = "dsh-plugin-chat-rewind"
+        name = host.package_name
         if not manifest.exists() or name not in json.loads(manifest.read_text())["dsh"]["profile"]["bundles"]:
             with launch(host) as native:
                 subprocess.run(["node", str(Path(__file__).with_name("desktop-install.mjs")), native["port"], str(host.tarball)],

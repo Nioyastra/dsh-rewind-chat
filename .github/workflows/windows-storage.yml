@@ -18,7 +18,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: rewind-package
-          path: ${{ runner.temp }}/dsh-plugin-chat-rewind-*.tgz
+          path: ${{ runner.temp }}/dsh-rewind-chat-*.tgz
           if-no-files-found: error
           retention-days: 7
 
@@ -30,11 +30,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest]
+        os: [windows-latest, ubuntu-24.04-arm, macos-15]
         dsh: ['0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5']
-        include:
-          - os: ubuntu-24.04-arm
-            dsh: '0.2.2-rc.5'
     env:
       DSH_VERSION: ${{ matrix.dsh }}
       PYTHONUTF8: '1'
@@ -69,6 +66,9 @@ jobs:
           npm test
       - name: Edit a running follow-up and a cold conversation
         run: python -B scripts/stock-steer-rewind-test.py
+      - name: Migrate a v0.7.0 profile with an existing subagent
+        if: matrix.dsh == '0.2.2-rc.5'
+        run: python -B scripts/package-rename-test.py
       - name: Rewind new and reused subagents and preserve unaffected subagents
         run: python -B scripts/stock-child-rewind-test.py --tool subagent_fork
       - name: Recover a single chat after forced host termination

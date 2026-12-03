@@ -1,3 +1,3 @@
 - insert:
-    - id: dsh-plugin-chat-rewind
-      name: dsh-plugin-chat-rewind
+    - id: dsh-rewind-chat
+      name: dsh-rewind-chat

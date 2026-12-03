@@ -1,4 +1,4 @@
-# DSH Chat Rewind
+# dsh-rewind-chat
 
 [简体中文](README.md) · English · [DSH Plugin Market project](https://github.com/dsh-market/dsh-market)
 
@@ -43,16 +43,18 @@ If another window submits a new prompt, or a subagent is working on two tasks th
 
 ## Installation
 
-In DSH’s plugin market, search for `dsh-rewind-chat` and install the entry by **Yestardays**. [View the market listing](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/)
+In DSH’s plugin market, search for `dsh-rewind-chat` and install the entry by **Yestardays**. [View the market listing](https://awesome-dsh-plugin.com/p/Yestardays/dsh-rewind-chat/)
 
-You can also open **Plugins → Add plugin** in the sidebar. Enter `dsh-plugin-chat-rewind` under **Package name or address**, then follow the prompts to install and enable it. The package name and the GitHub URL below both install the same latest stable release.
+You can also open **Plugins → Add plugin** in the sidebar. Enter `dsh-rewind-chat` under **Package name or address**, then follow the prompts to install and enable it. The package name and the GitHub URL below both install the same latest stable release.
 
 ```text
-https://github.com/Yestardays/dsh-plugin-chat-rewind/releases/latest/download/dsh-plugin-chat-rewind.tgz
+https://github.com/Yestardays/dsh-rewind-chat/releases/latest/download/dsh-rewind-chat.tgz
 ```
+
+**Upgrading from the old package.** Let any rewind finish, then remove `dsh-plugin-chat-rewind` under **Plugins** in the same DSH profile. Install `dsh-rewind-chat` and restart DSH. Your conversations and subagent histories carry over.
 
 **Try the current source.** Run `npm pack` in the repository root and enter the absolute path of the resulting `.tgz` in DSH’s **Add plugin** dialog.
 
 ## Compatibility and limits
 
-v0.7.0 supports DSH `0.2.2-rc.2` through `0.2.2-rc.5` on macOS, Linux and Windows x64. On Windows, store DSH chats on a local NTFS drive. Rewinding the main chat and its subagents together also requires NTFS transaction support on that drive.
+v0.8.0 supports DSH `0.2.2-rc.2` through `0.2.2-rc.5` on macOS, Linux and Windows x64. On Windows, store DSH chats on a local NTFS drive. Rewinding the main chat and its subagents together also requires NTFS transaction support on that drive.

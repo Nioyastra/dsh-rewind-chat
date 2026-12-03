@@ -81,7 +81,7 @@ def run(case, tool="subagent_fork"):
             for term in (b, b_task, b_report):
                 wait(lambda: not search(host, term).intersection({parent, child}), "search drops withdrawn content")
             # Unload the plugin before reopening to check that the corrected history is native.
-            host.remote("pluginManager/removeBundle", {"name": helpers["PACKAGE"]})
+            host.remote("pluginManager/removeBundle", {"name": host.package_name})
 
         with host.run():
             check = host.events(parent)

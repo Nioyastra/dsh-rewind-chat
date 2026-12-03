@@ -33,7 +33,7 @@ def main():
             assert listed.count(public) == 1 and physical not in listed
             shown = host.events(public)
             assert tools['contains'](shown, corrected) and not tools['contains'](shown, removed)
-            removal = host.remote('pluginManager/removeBundle', {'name': tools['PACKAGE']})
+            removal = host.remote('pluginManager/removeBundle', {'name': host.package_name})
             assert 'fail' not in str(removal).lower(), removal
         host.dsh = stock_cli
         with host.run():

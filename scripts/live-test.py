@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import threading
 import time
@@ -21,7 +22,7 @@ import uuid
 
 
 REPO = Path(__file__).resolve().parents[1]
-PACKAGE = "dsh-plugin-chat-rewind"
+PACKAGE = json.loads((REPO / "package.json").read_text())["name"]
 TIMEOUT = 20
 
 
@@ -202,14 +203,16 @@ class Harness:
 
     def install(self, tarball):
         self.tarball = tarball
+        with tarfile.open(tarball) as archive:
+            self.package_name = json.load(archive.extractfile("package/package.json"))["name"]
         subprocess.run([self.dsh, "web", "--dump-config"], cwd=self.work, env=self.env,
                        stdout=subprocess.DEVNULL, check=True)
         subprocess.run([self.dsh, "plugin", "--profile", "web", "add", str(tarball),
                         "--ignore-scripts", "--offline"], cwd=self.work, env=self.env,
                        stdout=subprocess.DEVNULL, check=True)
         profile = self.root / "data" / "profiles" / "web"
-        assert PACKAGE in json.loads((profile / "package.json").read_text())["dsh"]["profile"]["bundles"]
-        self.plugin = profile / "node_modules" / PACKAGE / "cordis.patch.yml"
+        assert self.package_name in json.loads((profile / "package.json").read_text())["dsh"]["profile"]["bundles"]
+        self.plugin = profile / "node_modules" / self.package_name / "cordis.patch.yml"
         assert self.plugin.is_file(), "The installed tarball must contain its bundle overlay"
 
     @contextlib.contextmanager

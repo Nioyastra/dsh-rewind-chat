@@ -110,7 +110,7 @@ def check_case(before, reused):
 
         # No recovery hook or patched host can select/reconstruct a generation.
         # The stock package manager removes our instrumented copy before boot.
-        subprocess.run([host.dsh, "plugin", "--profile", "web", "remove", harness["PACKAGE"]], cwd=host.work,
+        subprocess.run([host.dsh, "plugin", "--profile", "web", "remove", host.package_name], cwd=host.work,
                        env={**host.env, "npm_config_offline": "true", "npm_config_ignore_scripts": "true"},
                        stdout=subprocess.DEVNULL, check=True)
         assert not host.plugin.exists()

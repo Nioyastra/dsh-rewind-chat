@@ -152,7 +152,7 @@ def run():
             host.send(sid, active)
             host.finished(sid, active)
             # This profile contains only test data and the locally packed plugin.
-            result = host.remote("pluginManager/removeBundle", {"name": helpers["PACKAGE"]})
+            result = host.remote("pluginManager/removeBundle", {"name": host.package_name})
             assert "fail" not in str(result).lower(), result
             assert not host.plugin.exists(), "package manager retained the plugin on disk"
             try:
