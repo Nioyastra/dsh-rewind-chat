@@ -43,7 +43,7 @@
 
 ## 安装
 
-**安装正式版。** 在 DSH 的「插件市场」搜索 **对话回溯** 或 `chat rewind`，选择 [Yestardays/dsh-plugin-chat-rewind](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/) 并安装。下面的安装地址始终指向最新正式版。
+**安装正式版。** 在 DSH 的「插件市场」搜索 `chat rewind`，安装 **Yestardays** 发布的[对话回溯](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/)。下面的安装地址始终指向最新正式版。
 
 **使用安装包。** 在 DSH 侧栏打开「插件」→「添加插件」，把下面的地址粘到「包名或地址」，按提示安装并启用。
 
