@@ -120,14 +120,16 @@ jobs:
               ;;
           esac
 
-          for attempt in {1..6}; do
-            if curl --fail --silent --show-error "$registry/$PLUGIN_NAME/latest" --output "$metadata" &&
+          echo "Waiting up to 30 minutes for npm to make $TAG available."
+          deadline=$((SECONDS + 1800))
+          while (( SECONDS < deadline )); do
+            if curl --fail --silent --show-error --max-time 15 "$registry/$PLUGIN_NAME/latest" --output "$metadata" &&
               jq -e --arg version "$version" --arg expected "$EXPECTED_INTEGRITY" \
                 '.version == $version and .dist.integrity == $expected' "$metadata" >/dev/null; then
               echo "$PLUGIN_NAME@$version is available as npm latest."
               exit 0
             fi
-            if [[ "$attempt" -lt 6 ]]; then sleep 5; fi
+            sleep 20
           done
           echo "npm latest does not yet match the version and integrity of $TAG." >&2
           exit 1
