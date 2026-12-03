@@ -43,7 +43,7 @@ If another window submits a new prompt, or a subagent is working on two tasks th
 
 ## Installation
 
-In DSH’s plugin market, search for `chat rewind` and install the plugin by **Yestardays**. [View the market listing](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/)
+In DSH’s plugin market, search for `dsh-rewind-chat` and install the entry by **Yestardays**. [View the market listing](https://awesome-dsh-plugin.com/p/Yestardays/dsh-plugin-chat-rewind/)
 
 You can also open **Plugins → Add plugin** in the sidebar. Enter `dsh-plugin-chat-rewind` under **Package name or address**, then follow the prompts to install and enable it. The package name and the GitHub URL below both install the same latest stable release.
 
