@@ -52,6 +52,27 @@ test('descendants born in the withdrawn subtree are all removed, own catalog ign
   assert.deepEqual([...planStockChildren('root', 5, sources).values()], [{ action: 'remove' }, { action: 'remove' }])
 })
 
+test('0.3 creation settings belong to a new child, later settings remain independent', () => {
+  const rootRows = [...task(rootA, 1), ...task(rootB, 2), catalog('child')]
+  const model = event('model/selection', { provider: 'local', model: 'default' })
+  const settings = [event('agent-preset/selected', { agentPreset: 'standard' }), descriptor, model]
+  const make = (...extra) => family(rootRows, source('child', 'root', [...settings, ...task(initial, 1), ...extra]))
+  assert.deepEqual(planStockChildren('root', 5, make()).get('child'), { action: 'remove' })
+  rejected(5, make(model))
+  rejected(5, make(event('workspace-root/change', { cwd: '/elsewhere' })))
+})
+
+test('0.3 cold inference accepts the first relay only from the recorded parent', () => {
+  const rootRows = [...retained, ...task(rootB, 3), ...send('S', 'B'), ...task(notice('notice-b'), 4)]
+  function make(senderSessionId) {
+    const first = message('initial', 'agent-message', 'A', { form: 'relay', senderSessionId })
+    return family(rootRows, source('child', 'root', [descriptor, ...task(first, 1), ...task(relayed('relay-b', 'B'), 2)]))
+  }
+  assert.deepEqual(planStockChildren('root', retained.length, make('root')).get('child'),
+    { action: 'rewind', length: worker().events.length })
+  rejected(retained.length, make('someone-else'))
+})
+
 test('never lose an earlier completion arriving after B, even when both child replies display the same text', () => {
   const a = [...task(rootA, 1), catalog('child')]
   const sources = family([...a, ...task(rootB, 2), ...task(notice('notice-a'), 3)], worker())

@@ -123,7 +123,8 @@ def check_case(before, reused):
             if reused:
                 assert contains(child_events(host, parent, child), a_report)
             assert contains(child_events(host, parent, child), b_report)
-            assert child in search(host, b_task), "SQLite search must already index the old child"
+            indexed, query = cases["searchable_history"](host, parent, child, b, b_task)
+            assert indexed in search(host, query), "SQLite search must already index the original task"
             request = stock["edit_request"](host, parent, corrected)
             competing, _ = model.add("competing-child-admission")
             kill_commit(host, request, marker, child, competing)
@@ -140,7 +141,7 @@ def check_case(before, reused):
             assert contains(root_log, b) == before
             assert contains(root_log, b_report) == before
             assert contains(root_log, corrected) != before
-            assert (child in search(host, b_task)) == before
+            assert (indexed in search(host, query)) == before
             if before or reused:
                 child_log = child_events(host, parent, child)
                 assert contains(child_log, b_task) == before
@@ -162,14 +163,13 @@ def check_case(before, reused):
             host.send(recipient, question + " " + mention)
             wait(lambda: any(row["type"] == "turn/end" for row in host.events(recipient)), "reference resolution")
             referenced = model.session_calls(recipient)
-            # A session mention includes human text and assistant answers. The
-            # native surface omits agent-authored steering text, so use the
-            # unique B report for the positive control in both child modes.
+            # The referenced surface includes assistant answers. The 0.3
+            # renderer omits delegated prompts, including the initial one.
             assert any(contains(call["messages"], b_report) for call in referenced) == before
             if not before:
                 assert not any(contains(call["messages"], b_task) for call in referenced)
             if reused:
-                assert any(contains(call["messages"], a_task) for call in referenced)
+                assert any(contains(call["messages"], a_report) for call in referenced)
             # Only now resume the original parent, after independently checking
             # both durable histories. Stock DSH can append to the selected
             # generation even when the plugin died before flattening the links.

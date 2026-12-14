@@ -4,6 +4,7 @@ from base64 import urlsafe_b64encode
 import json
 from pathlib import Path
 import runpy
+import subprocess
 import tempfile
 
 stock = runpy.run_path(str(Path(__file__).with_name("stock-host-test.py")))
@@ -24,6 +25,13 @@ def child_events(host, parent, child):
 
 def search(host, text):
     return {item["sessionId"] for item in host.rpc("search", {"query": text})["items"]}
+
+
+def searchable_history(host, parent, child, prompt, child_task):
+    # In 0.3 session/search only returns sidebar rows. Exercise the parent's
+    # search index there and verify the child's history through its own address.
+    version = subprocess.check_output([host.dsh, "--version"], env=host.env, cwd=host.work, text=True).strip()
+    return (child, child_task) if version.startswith("0.2.2-") else (parent, prompt)
 
 
 def spawn(model, task, tool="subagent_fork"):
@@ -67,7 +75,9 @@ def run(case, tool="subagent_fork"):
                 finally:
                     model.gates[b_task].set()
                 host.finished(parent, b_report)
-                wait(lambda: child in search(host, b_task), "warm search finds withdrawn child task")
+                assert contains(child_events(host, parent, child), b_task)
+                indexed, query = searchable_history(host, parent, child, b, b_task)
+                wait(lambda: indexed in search(host, query), "warm search finds the original task")
             else:
                 assert all(not contains(req, b) for req in model.session_calls(child))
 

@@ -84,7 +84,8 @@ class Model:
         # A tool result is its own last user message. Don't accidentally dispatch
         # the historical spawn prompt a second time after the tool has returned.
         latest = body["messages"][-1]["content"]
-        if self.checkpoint and contains(latest, "acting as a compaction engine"):
+        if self.checkpoint and any(contains(latest, instruction) for instruction in
+                                   ("acting as a compaction engine", "You are performing a CONTEXT CHECKPOINT COMPACTION")):
             return self.checkpoint
         if any(block.get("type") == "tool_result" for block in latest):
             return "Tool request completed."
@@ -168,6 +169,7 @@ class Harness:
             "HOME": str(home), "DSH_HOME": str(root / "data"), "TMPDIR": str(root),
             "PATH": os.environ["PATH"], "LANG": "C", "SHELL": "/bin/sh",
             "DEEPSEEK_API_KEY": "synthetic-loopback-only", "DEEPSEEK_BASE_URL": base_url,
+            "DSH_SESSION_LOG_ALLOW_CUSTOM_ENDPOINTS": "127.0.0.1",
             "DSH_TELEMETRY_MODE": "DISABLED", "NO_PROXY": "127.0.0.1,localhost",
         }
         if os.name == "nt":

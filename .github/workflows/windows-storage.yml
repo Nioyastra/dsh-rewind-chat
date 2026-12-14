@@ -31,7 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-24.04-arm, macos-15]
-        dsh: ['0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5']
+        dsh: ['0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5', '0.3.0-rc.1']
     env:
       DSH_VERSION: ${{ matrix.dsh }}
       PYTHONUTF8: '1'
@@ -83,10 +83,21 @@ jobs:
 
   desktop:
     needs: package
+    name: DSH Desktop ${{ matrix.dsh }} on Windows x64
     runs-on: windows-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dsh: '0.2.2-rc.5'
+            sha512: 'fuoQRNZstCSpgmXpmrUrEtx4+dQ0VJg0zkBtMBFqP8E772upeG6Wx3aR+3D2mD57QGCqa+S7u8h5l1x1l6SxIg=='
+          - dsh: '0.3.0-rc.1'
+            sha512: 'uHDwdrAlSFAOWN6ZL7r7wxlxheD09/08gfqX7Z2buo376X1mw9QrJvO29unMXWhmPHyQMAQ8CWmSRbxbox4E2g=='
     env:
       PYTHONUTF8: '1'
+      DSH_VERSION: ${{ matrix.dsh }}
+      INSTALLER_SHA512: ${{ matrix.sha512 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -100,10 +111,9 @@ jobs:
         run: |
           $root = Join-Path $env:RUNNER_TEMP 'rewind-desktop'
           $installer = Join-Path $root 'dsh.exe'
-          curl.exe --fail --location --silent --show-error --retry 2 -o $installer 'https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-0.2.2-rc.5-win-x64.exe'
+          curl.exe --fail --location --silent --show-error --retry 2 -o $installer "https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-$env:DSH_VERSION-win-x64.exe"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $expected = 'fuoQRNZstCSpgmXpmrUrEtx4+dQ0VJg0zkBtMBFqP8E772upeG6Wx3aR+3D2mD57QGCqa+S7u8h5l1x1l6SxIg=='
-          if ((Get-FileHash $installer -Algorithm SHA512).Hash -ne [Convert]::ToHexString([Convert]::FromBase64String($expected))) { throw 'Desktop installer hash mismatch' }
+          if ((Get-FileHash $installer -Algorithm SHA512).Hash -ne [Convert]::ToHexString([Convert]::FromBase64String($env:INSTALLER_SHA512))) { throw 'Desktop installer hash mismatch' }
           7z x -y "-o$root/nsis" $installer | Out-Null
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $payload = @(Get-ChildItem "$root/nsis" -Recurse -Filter 'app-64.7z')
@@ -114,7 +124,7 @@ jobs:
           "DSH_TEST_DESKTOP_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
           $package = Get-Item "$root/*.tgz"
           "DSH_TEST_TARBALL=$($package.FullName)" >> $env:GITHUB_ENV
-          npm install --prefix "$root/tools" --no-audit --no-fund '@deepseek-ai/dsh@0.2.2-rc.5' pnpm@10 playwright@1.65.2
+          npm install --prefix "$root/tools" --no-audit --no-fund "@deepseek-ai/dsh@$env:DSH_VERSION" pnpm@10 playwright@1.65.2
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "$root/tools/node_modules/.bin" >> $env:GITHUB_PATH
           $playwright = [Uri]::new((Get-Item "$root/tools/node_modules/playwright/index.mjs").FullName)

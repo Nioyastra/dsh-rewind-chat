@@ -32,8 +32,13 @@ try {
       await row.click()
     }
     async function openChild() {
-      await child.locator('button:has([data-subagent-count])').first().click()
-      await child.getByRole('treeitem').filter({ hasText: 'reviewer' }).first().click()
+      const toggle = child.locator('[id="dsh-session-panel-toggle-' + item.parent + '"]')
+      const trigger = toggle.or(child.locator('button:has([data-subagent-count])')).first()
+      await trigger.waitFor()
+      if (await trigger.getAttribute('aria-expanded') !== 'true') await trigger.click()
+      const panelRow = child.locator('[data-session-panel-section="subagents"]')
+        .getByRole('button').filter({ hasText: 'Read a synthetic task' })
+      await panelRow.or(child.getByRole('treeitem').filter({ hasText: 'reviewer' })).first().click()
     }
     await openChild()
     const transcript = child.locator('[data-conversation-session="' + item.worker + '"]')
