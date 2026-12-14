@@ -24,6 +24,11 @@ import uuid
 REPO = Path(__file__).resolve().parents[1]
 PACKAGE = json.loads((REPO / "package.json").read_text())["name"]
 TIMEOUT = 20
+# Two distinct 4×4 PNG fixtures for upload and history tests.
+TEST_IMAGES = [
+    "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGOYyBoKRwzEcQCB4w6xk4GXUAAAAABJRU5ErkJggg==",
+    "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGOQqdoLRwzEcQAdIhUxF2vJxQAAAABJRU5ErkJggg==",
+]
 
 
 def wait(check, description):
@@ -424,12 +429,7 @@ def first_turn_case(host, model):
 def image_case(host, model):
     source = host.create()
     assert host.post("rewind/list", {"sessionId": source}) == {"points": []}
-    # Two different locally generated 4×4 PNGs. Check encoded image data and
-    # native attachment identifiers as well as the user-visible filenames.
-    images = [
-        "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGOYyBoKRwzEcQCB4w6xk4GXUAAAAABJRU5ErkJggg==",
-        "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGOQqdoLRwzEcQAdIhUxF2vJxQAAAABJRU5ErkJggg==",
-    ]
+    images = TEST_IMAGES
     first, first_answer = model.add("image-a")
     second, second_answer = model.add("image-b")
     for i, prompt in enumerate([first, second]):

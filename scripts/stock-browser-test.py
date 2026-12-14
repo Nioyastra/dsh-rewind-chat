@@ -77,6 +77,8 @@ with tempfile.TemporaryDirectory(prefix="dsh-stock-rewind-ui-") as directory, mo
         next_turns = [dict(zip(("text", "answer"), model.add("ordinary-followup"))) for _ in range(2)]
         payload = dict(capture=args.capture, captureEditor=args.capture_editor, nextTurns=next_turns, public=sid, keep=keep, old=old, oldAnswer=old_answer, new=edited, answer=answer,
                        finalText=final_text, finalAnswer=final_answer, profile=str(host.root / "browser"))
+        if not args.capture and not args.capture_editor:
+            payload["imageFixture"] = tools["TEST_IMAGES"][0]
         port = urlsplit(host.base).port
         if not args.desktop:
             drive(host, payload)
@@ -90,4 +92,9 @@ with tempfile.TemporaryDirectory(prefix="dsh-stock-rewind-ui-") as directory, mo
             drive(host, {**payload, "cold": True})
     calls = model.session_calls(sid)
     tools["check_context"](calls[-1], [keep, keep_answer, final_text], [old, old_answer, edited, answer])
+    if "imageFixture" in payload:
+        first_edit = next(call for call in calls if tools["contains"](call["messages"], edited))
+        tools["check_context"](first_edit, ["notes.txt", "example.png"], ["corrected.csv"])
+        tools["check_context"](calls[-1], ["corrected.csv"], ["notes.txt", "example.png"])
+        print("PASS the model received only the selected attachments after each edit")
     assert not model.errors, model.errors

@@ -13,7 +13,7 @@ const preview = (interrupted, impactRevision = 'first') => ({
 
 // Exercise the operation handed to the real dock through the public client
 // plugin entry, keeping the transport under control at each lifecycle boundary.
-function browser() {
+function browser(fileUpload) {
   const calls = []
   const events = []
   const sessions = new Map()
@@ -39,6 +39,7 @@ function browser() {
   }
   runInNewContext(script, { window, document: { addEventListener() {} }, crypto, CustomEvent, AbortController })
   definition.factory(name => name === 'react' ? react : {}).apply({
+    fileUpload,
     effect() {},
     slots: { inject(_name, mount) { mount() }, register(value, render) { slot = value; renderSlot = render } },
     sessions: { binding(id) { return { session: sessions.get(id) } } },
@@ -61,6 +62,73 @@ function browser() {
 function acknowledge(call) {
   call.answer({ sessionId: call.payload.sessionId, requestId: call.payload.requestId, refreshHistory: true })
 }
+
+const mixed = { ...point, attachments: [
+  { type: 'file', attachment: { name: 'notes.md', bytes: 12 } },
+  { type: 'image', attachment: { name: 'before.jpg', bytes: 39 } },
+] }
+
+test('attachment-only edits preserve order and retry the same accepted uploads after a lost reply', async () => {
+  let uploads = 0
+  const { flow, calls } = browser({
+    async uploadImage(id, file, type) {
+      assert.equal(id, 'parent')
+      assert.equal(type, 'image/png')
+      assert.equal(file.name, 'new.png')
+      uploads++
+      return { ok: true, value: { receiptId: 'new-image' } }
+    },
+  })
+  const edit = flow()
+  edit.open(mixed, t)
+  edit.edit('')
+  edit.changeFiles([{ name: 'new.png', type: 'image/png' }], 0)
+  edit.send()
+  calls[0].answer(preview(false))
+  await tick()
+  assert.deepEqual(calls[1].payload.attachments, [{ receiptId: 'new-image' }, { original: 1 }])
+  assert.equal(calls[1].payload.text, '')
+  calls[1].disconnect()
+  await tick()
+  edit.changeFiles([], 0)
+  edit.send()
+  assert.equal(uploads, 1)
+  assert.deepEqual(calls[2].payload, calls[1].payload)
+  acknowledge(calls[2])
+  await tick()
+  assert.equal(edit.snapshot().phase, 'done')
+})
+
+test('failed upload preserves the draft, and Escape during retry restores only the interrupted original', async () => {
+  const pending = Promise.withResolvers()
+  let attempts = 0
+  const { flow, calls } = browser({
+    async upload() { return ++attempts === 1 ? { ok: false } : pending.promise },
+  })
+  const edit = flow()
+  edit.open(mixed, t)
+  edit.edit('draft')
+  edit.changeFiles([], 1)
+  edit.changeFiles([{ name: 'add.pdf', type: 'application/pdf' }])
+  calls[0].answer(preview(true))
+  await tick()
+  edit.send()
+  await tick()
+  assert.equal(calls.length, 1)
+  assert.equal(edit.snapshot().error, 'uploadFailed')
+  assert.equal(edit.snapshot().text, 'draft')
+  assert.equal(edit.snapshot().files[1].file.name, 'add.pdf')
+  edit.send()
+  assert.equal(edit.snapshot().phase, 'uploading')
+  edit.cancel()
+  pending.resolve({ ok: true, value: { receiptId: 'late-upload' } })
+  await tick()
+  assert.equal(calls.length, 2)
+  assert.deepEqual(calls[1].payload.attachments, [{ original: 0 }, { original: 1 }])
+  assert.equal(calls[1].payload.text, mixed.text)
+  acknowledge(calls[1])
+  await tick()
+})
 
 test('opens with original text immediately, preserves draft across chat switches and queues at most one resend', async () => {
   const { flow, calls, events } = browser()

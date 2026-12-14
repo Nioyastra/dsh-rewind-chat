@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
-const { entry, public: id, keep, old, oldAnswer, new: edited, answer, finalText, finalAnswer, cold, profile, stock = false, desktopPort, nextTurns = [], capture, captureEditor } = JSON.parse(readFileSync(0, 'utf8'))
+const { entry, public: id, keep, old, oldAnswer, new: edited, answer, finalText, finalAnswer, cold, profile, stock = false, desktopPort, nextTurns = [], capture, captureEditor, imageFixture } = JSON.parse(readFileSync(0, 'utf8'))
 const desktop = desktopPort ? await chromium.connectOverCDP('http://127.0.0.1:' + desktopPort) : null
 const context = desktop?.contexts()[0] ?? await chromium.launchPersistentContext(profile, {
   locale: 'en-US', channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
@@ -80,6 +80,7 @@ async function verify() {
     }
     assert.ok(await textInChat(page, finalText).isVisible())
     assert.ok(await textInChat(page, keep).isVisible())
+    if (imageFixture) await textInChat(page, 'corrected.csv').waitFor()
     for (const obsolete of [old, oldAnswer, edited, answer]) {
       assert.equal(await textInChat(page, obsolete).count(), 0)
     }
@@ -139,6 +140,12 @@ async function verify() {
   if (stock) await verifyEditorWidth(primary, form)
   if (captureEditor) await captureComposer(primary, form, captureEditor)
   await field.fill(edited)
+  if (imageFixture) {
+    await form.locator('.chat-rewind-add input').setInputFiles([
+      { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') },
+      { name: 'example.png', mimeType: 'image/png', buffer: Buffer.from(imageFixture, 'base64') },
+    ])
+  }
   if (stock) await primary.evaluate(() => {
     // Record DOM insertions, not just the settled state after a fast resync.
     const notices = []
@@ -202,6 +209,16 @@ async function verify() {
   console.log('PASS replacement, native draft and navigation in %s', desktop ? 'stock Electron' : 'both open windows')
   await primary.getByRole('button', { name: /^(Rewind|回溯)$/ }).click()
   assert.equal(await field.inputValue(), edited)
+  if (imageFixture) {
+    const items = form.locator('.chat-rewind-files li')
+    await items.nth(1).locator('img').waitFor()
+    await items.nth(1).getByRole('button', { name: /Remove|移除/ }).click()
+    await items.first().locator('input[type=file]').setInputFiles({
+      name: 'corrected.csv', mimeType: 'text/csv', buffer: Buffer.from('id,value'),
+    })
+    assert.equal(await items.count(), 1)
+    await items.getByText('corrected.csv', { exact: true }).waitFor()
+  }
   await field.fill(finalText)
   await form.getByRole('button', { name: /^(Send again|重新发送)$/ }).click()
   await Promise.all(pages.map(page => verifyLatest(page, 'second edit')))

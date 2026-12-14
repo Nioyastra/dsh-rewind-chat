@@ -66,6 +66,8 @@ jobs:
           npm test
       - name: Edit a running follow-up and a cold conversation
         run: python -B scripts/stock-steer-rewind-test.py
+      - name: Rewind documents and images during generation and after restart
+        run: python -B scripts/stock-attachments-test.py
       - name: Rewind new and reused subagents and preserve unaffected subagents
         run: python -B scripts/stock-child-rewind-test.py --tool subagent_fork
       - name: Recover a single chat after forced host termination

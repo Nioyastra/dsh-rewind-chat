@@ -115,7 +115,23 @@ test('worker turns, generated context, compaction replacements and system events
   assert.equal(latestSubmission(log(splice([notice]), ...checkpoint)), null)
 })
 
-test('attachments remain rewindable and canceled or unknown admissions are explicit', () => {
+test('native attachments use the original admission and are editable with or without text', () => {
+  const file = { type: 'file', attachment: { attachmentId: 'doc', name: 'notes.pdf', bytes: 0 } }
+  const image = { type: 'image', attachment: { attachmentId: 'pic', bytes: 51, mediaType: 'image/png', width: 2, height: 4 } }
+  const input = { ...b, content: [file, image, ...b.content] }
+  const logWithFiles = log(splice([input]), turnStart(1), claim(), delivered(message(b.id, 'expanded')), turnEnd(1))
+  const point = latestSubmission(logWithFiles)
+  assert.ok(point.editable)
+  assert.equal(point.text, b.content[0].text)
+  assert.deepEqual(point.attachments, [file, image])
+  assert.equal(latestSubmission(logWithFiles, false).editable, false)
+  const fileOnly = latestSubmission(log(splice([{ ...b, content: [image] }])))
+  assert.ok(fileOnly.editable)
+  assert.equal(fileOnly.text, '')
+  assert.equal(latestSubmission(log(splice([{ ...b, content: [...b.content, file, ...b.content] }]))).editable, false)
+})
+
+test('malformed attachments, canceled or unknown admissions are explicit', () => {
   const image = { ...b, content: [{ type: 'image', source: {} }] }
   const events = log(...aTurn, splice([image]))
   const point = latestSubmission(events)

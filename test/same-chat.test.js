@@ -65,6 +65,21 @@ test('begin checks the target before dispatch and stays on the selected stock ow
   await assert.rejects(beginLatest({ get: () => ({ ...stock }) }, target, stock), { code: 'host-unsupported' })
 })
 
+test('attachment edits accept only unique original slots and staged receipts', async () => {
+  const request = { ...params(), text: '' }
+  const ctx = { get: () => undefined }
+  let submitted
+  const stock = { protocolVersion: 1, observe() {}, replaceAndSubmit(input) { submitted = input } }
+  for (const attachments of [null, [], [{ original: -1 }], [{ original: 0 }, { original: 0 }],
+    [{ receiptId: '' }], [{ attachmentId: 'foreign' }], [{ original: 0, receiptId: 'different' }]]) {
+    await assert.rejects(commitLatest(ctx, { ...request, attachments }, stock), { status: 400 })
+  }
+  assert.equal(submitted, undefined)
+  const attachments = [{ original: 1 }, { receiptId: 'new' }]
+  await commitLatest(ctx, { ...request, attachments }, stock)
+  assert.deepEqual(submitted, { ...request, attachments })
+})
+
 test('commit forwards the validated impact binding only to the previewing stock implementation', async () => {
   const request = { ...params(), impactRevision: 'ef'.repeat(32) }
   const stock = { protocolVersion: 1, observe() {}, replaceAndSubmit(input) { assert.deepEqual(input, request) } }
