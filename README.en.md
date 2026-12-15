@@ -50,10 +50,10 @@ In the DSH sidebar, open **Plugins → Add plugin**. Enter `dsh-rewind-chat` und
 https://github.com/Nioyastra/dsh-rewind-chat/releases/latest/download/dsh-rewind-chat.tgz
 ```
 
-You can track the marketplace listing in the [catalog pull request](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20711).
+Search for `dsh-rewind-chat` in the [plugin market](https://awesome-dsh-plugin.com/p/Nioyastra/dsh-rewind-chat/). If the market still lists an older version, enter `dsh-rewind-chat@0.9.1` in **Add plugin**.
 
 **Try the current source.** Run `npm pack` in the repository root and enter the absolute path of the resulting `.tgz` in DSH’s **Add plugin** dialog.
 
 ## Compatibility and limits
 
-v0.9.0 supports DSH `0.3.0-rc.1` and `0.2.2-rc.2` through `0.2.2-rc.5` on macOS, Linux and Windows x64. On Windows, store DSH chats on a local NTFS drive. Rewinding the main chat and its subagents together also requires NTFS transaction support on that drive.
+v0.9.1 supports DSH `0.3.0-rc.2`, `0.3.0-rc.1` and `0.2.2-rc.2` through `0.2.2-rc.5` on macOS, Linux and Windows x64. On Windows, store DSH chats on a local NTFS drive. Rewinding the main chat and its subagents together also requires NTFS transaction support on that drive.

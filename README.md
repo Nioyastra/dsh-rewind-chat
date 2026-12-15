@@ -50,10 +50,10 @@
 https://github.com/Nioyastra/dsh-rewind-chat/releases/latest/download/dsh-rewind-chat.tgz
 ```
 
-插件市场条目的更新进度见[收录请求](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20711)。
+在[插件市场](https://awesome-dsh-plugin.com/p/Nioyastra/dsh-rewind-chat/)搜索「对话回溯」或 `dsh-rewind-chat`。如果市场仍显示旧版，可以在「添加插件」中输入 `dsh-rewind-chat@0.9.1`。
 
 **试用当前源码。** 在仓库根目录运行 `npm pack`，在 DSH 的「添加插件」中填入生成的 `.tgz` 文件的绝对路径。
 
 ## 兼容与边界
 
-v0.9.0 支持 DSH `0.3.0-rc.1`，也支持 `0.2.2-rc.2` 至 `0.2.2-rc.5`，可在 macOS、Linux 和 Windows x64 上使用。Windows 上的聊天记录须存放在本地 NTFS 磁盘。同时回溯主聊天和子助手时，该磁盘还须支持 NTFS 事务。
+v0.9.1 支持 DSH `0.3.0-rc.2`、`0.3.0-rc.1` 以及 `0.2.2-rc.2` 至 `0.2.2-rc.5`，可在 macOS、Linux 和 Windows x64 上使用。Windows 上的聊天记录须存放在本地 NTFS 磁盘。同时回溯主聊天和子助手时，该磁盘还须支持 NTFS 事务。

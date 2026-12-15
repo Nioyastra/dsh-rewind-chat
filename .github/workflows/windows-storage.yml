@@ -31,7 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-24.04-arm, macos-15]
-        dsh: ['0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5', '0.3.0-rc.1']
+        dsh: ['0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.2']
     env:
       DSH_VERSION: ${{ matrix.dsh }}
       PYTHONUTF8: '1'
@@ -96,6 +96,8 @@ jobs:
             sha512: 'fuoQRNZstCSpgmXpmrUrEtx4+dQ0VJg0zkBtMBFqP8E772upeG6Wx3aR+3D2mD57QGCqa+S7u8h5l1x1l6SxIg=='
           - dsh: '0.3.0-rc.1'
             sha512: 'uHDwdrAlSFAOWN6ZL7r7wxlxheD09/08gfqX7Z2buo376X1mw9QrJvO29unMXWhmPHyQMAQ8CWmSRbxbox4E2g=='
+          - dsh: '0.3.0-rc.2'
+            sha512: 'NZ65rWC/sdicOeSLc57jshUH9ELEtakAJBkWCgR9IoEXKX/8ovks6DuJlNZ7UOp+ASKtGMRp5a4mC5FLKUQISw=='
     env:
       PYTHONUTF8: '1'
       DSH_VERSION: ${{ matrix.dsh }}
