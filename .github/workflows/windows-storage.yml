@@ -98,6 +98,9 @@ jobs:
         run: python -B scripts/stock-attachments-test.py
       - name: Rewind new and reused subagents and preserve unaffected subagents
         run: python -B scripts/stock-child-rewind-test.py --tool subagent_fork
+      - name: Interrupt a reused worker on the current host
+        if: github.event_name == 'schedule' || inputs.published
+        run: python -B scripts/active-rewind-test.py --case reused
       - name: Recover a single chat after forced host termination
         run: python -B scripts/stock-crash-test.py
       - name: Read the complete old or new family after forced termination and offline uninstall

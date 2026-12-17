@@ -108,7 +108,11 @@ try {
     if (item.kind === 'escape') {
       await field.press('Escape')
     } else {
-      await chat.locator('.chat-rewind-editor').getByRole('button', { name: /^(Send again|重新发送)$/ }).click()
+      const editor = chat.locator('.chat-rewind-editor')
+      try { await editor.getByRole('button', { name: /^(Send again|重新发送)$/ }).click() }
+      catch (cause) {
+        throw new Error('Cannot resend ' + item.kind + ': ' + await editor.innerText(), { cause })
+      }
     }
     const expected = item.kind === 'escape' ? item.originalAnswer : item.correctedTask ? item.corrected : item.answer
     try {

@@ -164,10 +164,25 @@ test('timeout opens admission and never sends a second stop to a later activatio
   h.tracker.close()
 })
 
+test('a PTC reminder can accompany a reused worker but cannot authorize a stop by itself', async () => {
+  const h = setup()
+  const point = h.begin('B', 1)
+  const reminder = { id: 'context', source: { kind: 'ptc-mode' } }
+  h.append(h.root, 'user/message', reminder, 'append')
+  await h.spawn(h.root, 'worker', true)
+  const checkpoint = { rootId: 'root', turnId: point.turnId, revision: point.revision, children: new Map([['worker', 1]]) }
+  assert.equal(h.preparing(point, checkpoint).interrupted, true)
+  h.append(h.root, 'turn/end', { turn: 1 })
+  h.append(h.root, 'turn/start', { turn: 2 })
+  h.append(h.root, 'user/message', reminder, 'append')
+  assert.equal(h.tracker.isRootTurnOwned(h.root, point), false)
+  h.tracker.close()
+})
+
 test('Desktop context is carried with the request, and subsequent root turns accept only observed worker input', async () => {
   const h = setup()
   const point = h.begin('B', 1)
-  for (const kind of ['runtime-context', 'time-context', 'skill-catalog']) {
+  for (const kind of ['runtime-context', 'time-context', 'skill-catalog', 'ptc-mode']) {
     h.append(h.root, 'user/message', { id: kind, source: { kind } }, 'append')
   }
   assert.equal(h.tracker.isRootTurnOwned(h.root, point), true)
