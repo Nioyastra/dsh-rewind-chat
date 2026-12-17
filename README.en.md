@@ -50,10 +50,12 @@ In the DSH sidebar, open **Plugins → Add plugin**. Enter `dsh-rewind-chat` und
 https://github.com/Nioyastra/dsh-rewind-chat/releases/latest/download/dsh-rewind-chat.tgz
 ```
 
-Search for `dsh-rewind-chat` in the [plugin market](https://awesome-dsh-plugin.com/p/Nioyastra/dsh-rewind-chat/). If the market still lists an older version, enter `dsh-rewind-chat@0.9.1` in **Add plugin**.
+Search for `dsh-rewind-chat` in the [plugin market](https://awesome-dsh-plugin.com/p/Nioyastra/dsh-rewind-chat/). If the market still lists an older version, enter `dsh-rewind-chat@0.9.2` in **Add plugin**.
 
 **Try the current source.** Run `npm pack` in the repository root and enter the absolute path of the resulting `.tgz` in DSH’s **Add plugin** dialog.
 
 ## Compatibility and limits
 
-v0.9.1 supports DSH `0.3.0-rc.2`, `0.3.0-rc.1` and `0.2.2-rc.2` through `0.2.2-rc.5` on macOS, Linux and Windows x64. On Windows, store DSH chats on a local NTFS drive. Rewinding the main chat and its subagents together also requires NTFS transaction support on that drive.
+v0.9.2 has been tested with DSH `0.3.0-rc.1` through `0.3.0-rc.3` and `0.2.2-rc.2` through `0.2.2-rc.5` on macOS, Linux and Windows x64. On Windows, store DSH chats on a local NTFS drive. Rewinding the main chat and its subagents together also requires NTFS transaction support on that drive.
+
+Once the market lists v0.9.2, later DSH 0.3.0 release candidates will match this plugin without another catalog refresh. A [daily compatibility check](https://github.com/Nioyastra/dsh-rewind-chat/actions/workflows/windows-storage.yml) tests the published plugin on Linux against the DSH `latest` and `next` tags. Testing may still be in progress when a candidate ships. DSH 0.3.0 stable and later releases require a separate compatibility check.

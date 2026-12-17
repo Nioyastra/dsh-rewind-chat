@@ -212,7 +212,10 @@ async function verify() {
   if (imageFixture) {
     const items = form.locator('.chat-rewind-files li')
     await items.nth(1).locator('img').waitFor()
-    await items.nth(1).getByRole('button', { name: /Remove|移除/ }).click()
+    try { await items.nth(1).getByRole('button', { name: /Remove|移除/ }).click() }
+    catch (cause) {
+      throw new Error('Could not edit attachments on second rewind: ' + await form.innerText(), { cause })
+    }
     await items.first().locator('input[type=file]').setInputFiles({
       name: 'corrected.csv', mimeType: 'text/csv', buffer: Buffer.from('id,value'),
     })
