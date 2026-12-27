@@ -57,7 +57,7 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(needs.package.outputs.upstream && '["ubuntu-24.04-arm"]' || '["windows-latest", "ubuntu-24.04-arm", "macos-15"]') }}
-        dsh: ${{ fromJSON(needs.package.outputs.upstream || '["0.2.2-rc.2", "0.2.2-rc.3", "0.2.2-rc.4", "0.2.2-rc.5", "0.3.0-rc.1", "0.3.0-rc.2", "0.3.0-rc.3"]') }}
+        dsh: ${{ fromJSON(needs.package.outputs.upstream || '["0.4.0-rc.1", "0.3.0-rc.5", "0.3.0-rc.4", "0.3.0-rc.3", "0.3.0-rc.2", "0.3.0-rc.1", "0.2.2-rc.5", "0.2.2-rc.4", "0.2.2-rc.3", "0.2.2-rc.2"]') }}
     env:
       DSH_VERSION: ${{ matrix.dsh }}
       PYTHONUTF8: '1'
@@ -92,6 +92,17 @@ jobs:
           npm ci --ignore-scripts
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm test
+      - name: Install the streaming search test client
+        if: ${{ !startsWith(matrix.dsh, '0.2.') && !startsWith(matrix.dsh, '0.3.') }}
+        shell: pwsh
+        run: |
+          $deps = Join-Path $env:RUNNER_TEMP 'rewind-host-tools/py'
+          python -m pip install --target "$deps" --disable-pip-version-check websockets==15.0.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "PYTHONPATH=$deps" >> $env:GITHUB_ENV
+      - name: Rewind a conversation after warming the full-text index
+        if: startsWith(matrix.dsh, '0.4.')
+        run: python -B scripts/stock-host-test.py
       - name: Edit a running follow-up and a cold conversation
         run: python -B scripts/stock-steer-rewind-test.py
       - name: Rewind documents and images during generation and after restart
@@ -124,6 +135,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - dsh: '0.4.0-rc.1'
+            sha512: 'eswAw7EoxHDXS002MVh/NzZAjfIYPGiaDCxJ3ElzQepsGsalbQHPbVnB/dsrl9Q9tGTtXZGaHKFR2yR52FpKVQ=='
+          - dsh: '0.3.0-rc.5'
+            sha512: '4yCg1u5eZXULCDoK/B628OdpjNvcCWxz1aKSPz2rjsPCGxCPwSFj8DII0vpZb49oniVvpO3u+Embvk47gbeiXA=='
+          - dsh: '0.3.0-rc.4'
+            sha512: 'v17xQYa8xEJT+McY7D4PJmrMO/Rz+R2h447gAtECY1OVO8AWh10tzFqEKc9I43Xhi7uU5r9MXpazyGZEAhls2A=='
           - dsh: '0.2.2-rc.5'
             sha512: 'fuoQRNZstCSpgmXpmrUrEtx4+dQ0VJg0zkBtMBFqP8E772upeG6Wx3aR+3D2mD57QGCqa+S7u8h5l1x1l6SxIg=='
           - dsh: '0.3.0-rc.1'

@@ -75,6 +75,38 @@ test('per-instance factory retains ownership, fences old admissions, and restore
   assert.ok(ctx.agents.get('new'))
 })
 
+test('0.4 observes unified starts and admits only its own resume while rewinding', async () => {
+  const { ctx, loop, nativeOwner, entered } = fixture()
+  const kinds = []
+  Object.getPrototypeOf(loop).startAgent = function (owner, request) {
+    return this.open(owner, request.sessionId)
+  }
+  loop.factory = { start(owner, request) {
+    kinds.push(request.kind)
+    return loop.startAgent(owner, request)
+  } }
+  const lifecycle = installStockLifecycle(ctx)
+  const start = (kind, owner = nativeOwner) => loop.factory.start(owner, { kind, sessionId: 'chat' })
+  const original = await start('create')
+  assert.ok(lifecycle.manages(original.agent))
+  await lifecycle.withExclusive('chat', async ({ dispose, resume }) => {
+    await dispose()
+    await assert.rejects(start('resume'), { code: 'session-changing' })
+    let closed = 0
+    const data = { header: { id: 'chat' }, async close() { closed++ } }
+    await assert.rejects(loop.factory.start(nativeOwner, { kind: 'data', data }), { code: 'session-changing' })
+    assert.equal(closed, 1)
+    const restored = await resume({})
+    assert.ok(lifecycle.manages(restored.agent))
+    assert.equal(entered.at(-1), nativeOwner)
+    assert.equal(kinds.at(-1), 'resume')
+  })
+  const sdk = await loop.factory.start({ fiber: {} }, { kind: 'resume', sessionId: 'sdk' })
+  assert.equal(lifecycle.manages(sdk.agent), false)
+  await lifecycle.close()
+  assert.equal(Object.hasOwn(loop, 'startAgent'), false)
+})
+
 test('cold edits resume under the native desktop owner and release failures without dropping the handle', async () => {
   const { ctx, loop, nativeOwner, entered } = fixture()
   const lifecycle = installStockLifecycle(ctx)

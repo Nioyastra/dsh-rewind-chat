@@ -37,14 +37,15 @@ def session_ids(host):
 
 
 def check_native(host, sid, retained, forbidden):
-    for operation in ("events", "page"):
+    # In 0.4 events is the single paged history endpoint.
+    for operation in (("events", "page") if host.version.startswith(("0.2.", "0.3.")) else ("events",)):
         frame = host.rpc(operation, {"address": {"kind": "session", "sessionId": sid}, "maxMessages": 100})
         assert all(contains(frame, marker) for marker in retained), operation
         assert not any(contains(frame, marker) for marker in forbidden), operation
     for marker in forbidden[:1] + retained[:1]:
         should_match = marker in retained
         def correct():
-            ids = {row["sessionId"] for row in host.rpc("search", {"query": marker})["items"]}
+            ids = host.search(marker)
             return (sid in ids) == should_match
         wait(correct, "native search to reflect the corrected history")
 
@@ -107,7 +108,7 @@ def run():
             assert "dsh_session_log" in model.session_calls(sid)[-1]
             check_native(host, sid, [edited, edited_reply, keep], [old, old_reply])
             reject(host, dict(request, requestId=str(uuid.uuid4())))
-            print("PASS unchanged native ID, model wire, events, page, warmed search, concurrent retry and stale edit", flush=True)
+            print("PASS unchanged native ID, model wire, paged history, warmed search, concurrent retry and stale edit", flush=True)
 
             summary = "summary-of-withdrawn-" + uuid.uuid4().hex
             model.checkpoint = summary

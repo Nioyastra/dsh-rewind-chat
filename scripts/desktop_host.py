@@ -44,18 +44,25 @@ def launch(host):
                                  "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost"],
                                 env={**host.env, "HTTPS_PROXY": "http://127.0.0.1:1"},
                                 cwd=host.work, stdout=log, stderr=log)
+        number = None
         try:
             port = user_data / "DevToolsActivePort"
             for _ in range(400):
-                if port.exists(): break
+                # Windows may still hold the new file exclusively during startup.
+                try:
+                    lines = port.read_text().splitlines()
+                    if len(lines) >= 2 and lines[0].isdigit():
+                        number = lines[0]
+                        break
+                except (FileNotFoundError, PermissionError):
+                    pass
                 if proc.poll() is not None: raise RuntimeError(f"Isolated DSH Desktop stopped during startup (exit {proc.returncode})")
                 time.sleep(0.1)
             else: raise RuntimeError("DSH Desktop debugging port did not open")
-            yield {"port": port.read_text().splitlines()[0]}
+            yield {"port": number}
         finally:
             try:
-                if proc.poll() is None and port.is_file():
-                    number = port.read_text().splitlines()[0]
+                if proc.poll() is None and number is not None:
                     subprocess.run(["node", str(Path(__file__).with_name("desktop-quit.mjs")),
                                     number], check=True, timeout=12)
                     proc.wait(timeout=15)

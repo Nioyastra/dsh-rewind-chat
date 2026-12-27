@@ -34,6 +34,20 @@ const family = (rootRows, child, others = []) => new Map([['root', source('root'
 const rejected = (rootCut, sources, checkpoint) => assert.throws(() => planStockChildren('root', rootCut, sources, checkpoint), { code: 'stock-child-history' })
 const retained = [...task(rootA, 1), catalog('child'), ...task(notice('notice-a'), 2)]
 
+test('0.4 closes an inherited fork turn before the child starts, keeping physical offsets', () => {
+  const fork = (turn, kind = 'forked', inherited = true) => source('child', 'root', [
+    event('turn/start', { turn: 3 }), event('environment/change'),
+    event('session/end-seed', { inherited }), event('turn/end', { turn, reason: { kind } }),
+    descriptor, ...task(initial, 4), ...task(relayed('relay-b', 'B'), 5),
+  ], 2)
+  const rows = [...retained, ...task(rootB, 3), ...send('S', 'B'), ...task(notice('notice-b'), 4)]
+  const plan = planStockChildren('root', retained.length, family(rows, fork(3)))
+  assert.deepEqual(plan.get('child'), { action: 'rewind', length: 10 })
+  for (const child of [fork(2), fork(3, 'aborted'), fork(3, 'forked', false)]) {
+    rejected(retained.length, family(rows, child))
+  }
+})
+
 test('retrospective evidence keeps a settled A child and rewinds a later separate B message, without reading clocks', () => {
   const cut = retained.length
   const old = worker()

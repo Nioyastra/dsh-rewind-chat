@@ -224,8 +224,9 @@ class Harness:
 
     @contextlib.contextmanager
     def run(self, *, port=0):
+        self.cookies = http.cookiejar.CookieJar()
         self.http = urllib.request.build_opener(
-            urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+            urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(self.cookies))
         args = [self.dsh, "web", "--patch", str(self.overlay),
                 "--no-open", "--host", "127.0.0.1", "--port", str(port)]
         if shutil.which("sandbox-exec"):
@@ -274,6 +275,44 @@ class Harness:
 
     def rpc(self, op, request):
         return self.remote("session/" + op, {"request": request})
+
+    @property
+    def version(self):
+        if not hasattr(self, "_version"):
+            self._version = subprocess.check_output([self.dsh, "--version"], env=self.env, cwd=self.work, text=True).strip()
+        return self._version
+
+    def search(self, text):
+        if self.version.startswith(("0.2.", "0.3.")):
+            return {item["sessionId"] for item in self.rpc("search", {"query": text})["items"]}
+        # 0.4 replaced session/search with a streaming full-text search.
+        # Never accept a partial or unavailable index as proof of removal.
+        deadline = time.monotonic() + TIMEOUT
+        while time.monotonic() < deadline:
+            result = self._search_stream(text)
+            if result is not None:
+                return result
+            time.sleep(0.1)
+        raise AssertionError("Timed out waiting for the full-text index")
+
+    def _search_stream(self, text):
+        from websockets.sync.client import connect
+        request = urllib.request.Request(self.base + "/api/remote.mux")
+        self.cookies.add_cookie_header(request)
+        with connect(request.full_url.replace("http:", "ws:"), origin=self.base,
+                     additional_headers=request.header_items(), proxy=None) as socket:
+            socket.send(json.dumps({"type": "open", "streamId": "1", "endpoint": "session/searchStream",
+                                    "payload": {"args": {"request": {"query": text}}}}))
+            ids = set()
+            while True:
+                message = json.loads(socket.recv(timeout=TIMEOUT))
+                assert message["type"] == "item", message
+                frame = message["value"]
+                if frame["type"] == "done":
+                    assert frame["available"] and not frame["hasMore"], frame
+                    return ids if frame["complete"] else None
+                assert frame["type"] == "matches", frame
+                ids.update(item["sessionId"] for item in frame["items"])
 
     def workspace(self):
         return self.remote("workspace/create", {"request": {"path": str(self.work)}})["workspace"]
